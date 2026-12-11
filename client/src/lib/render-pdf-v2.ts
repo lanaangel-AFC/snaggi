@@ -23,6 +23,7 @@ import {
   workTypeLabelFor, uidNomenclatureSentence, areaRefFor,
 } from "./render-helpers";
 import { INSTRUCTION_HEADERS, INSTRUCTION_SUBTITLE, instructionRows } from "./project-instructions";
+import { checklistCommentText } from "@shared/checklists";
 import { buildOutlineV2, outlineHeading, scopeRowsV2, backgroundDocsV2, harvardReference, titlePageLinesV2, type OutlineEntry } from "./report-outline-v2";
 import { loadReportElevations, PIN_COLOURS, type PrintedElevation } from "./elevation-print";
 
@@ -108,6 +109,7 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
   const CAPTION_BLUE = [14, 40, 65] as const;
   const OVERDUE_RED = [192, 0, 0] as const;
   const LINK_BLUE = [5, 99, 193] as const;
+  const CHECKLIST_RESULT_COLOURS: Record<string, [number, number, number]> = { "Satisfactory": [21, 128, 61], "Not satisfactory": [185, 28, 28], "Not witnessed": [100, 100, 100] };
 
   const snap = parseProjectSnapshot((data.report as any).projectSnapshot);
   const projAddress = resolveProjectField(snap, data.project, "address");
@@ -809,6 +811,40 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
       y += 2;
     }
   };
+
+  // ===================== INSPECTION CHECKLIST (if started) =====================
+  if (v2.checklist) {
+    const cl = v2.checklist;
+    newPage();
+    h1("checklist");
+    const newNo = outline.find((e) => e.key === "4")?.no || "4";
+    para(`The following items of the ${cl.name} checklist were assessed on this visit. Items found not satisfactory have been raised as records; the reason and the action required are given in section ${newNo}.`);
+    if (!cl.installObserved) para("Panel installation was not underway at the time of this visit, so the installation items were not assessed.");
+    if (cl.sections.length === 0) para("No checklist items were recorded.");
+    for (const sec of cl.sections) {
+      h3(sec.location ? `Location ${sec.location}` : "Site-wide", 30);
+      const rows = sec.rows;
+      // 10 + 62 + 30 + 82.6 = 184.6 mm
+      autoTable(doc, {
+        startY: y, head: [["No.", "Item", "Result", "Comment"]],
+        body: rows.map((r) => [r.no, r.title, r.result, checklistCommentText(r)]),
+        margin: { left: margin, right: margin, top: TOP }, styles: tableStyles, headStyles: tableHead,
+        columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 62 }, 2: { cellWidth: 30, fontStyle: "bold" }, 3: { cellWidth: 82.6 } },
+        ...tableHook,
+        didParseCell: (h: any) => {
+          if (h.section !== "body" || h.column.index !== 2) return;
+          const r = rows[h.row.index]?.result;
+          h.cell.styles.textColor = CHECKLIST_RESULT_COLOURS[r] || 0;
+        },
+        didDrawCell: (h: any) => {
+          if (h.section !== "body" || h.column.index !== 3) return;
+          const r = rows[h.row.index];
+          if (r?.defectId != null && detailIds.has(r.defectId)) uidLinks.push({ page: pageNo(), x: h.cell.x, y: h.cell.y, w: h.cell.width, h: h.cell.height, id: r.defectId });
+        },
+      });
+      afterTable();
+    }
+  }
 
   // ===================== 4. NEW THIS INSPECTION =====================
   newPage();

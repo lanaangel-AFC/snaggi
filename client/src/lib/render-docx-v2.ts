@@ -21,6 +21,7 @@ import {
   workTypeLabelFor, uidNomenclatureSentence, areaRefFor,
 } from "./render-helpers";
 import { INSTRUCTION_HEADERS, INSTRUCTION_SUBTITLE, instructionRows } from "./project-instructions";
+import { checklistCommentText } from "@shared/checklists";
 import { buildOutlineV2, outlineHeading, scopeRowsV2, backgroundDocsV2, harvardReference, titlePageLinesV2, type OutlineEntry } from "./report-outline-v2";
 import { loadReportElevations, PIN_COLOURS, type PrintedElevation } from "./elevation-print";
 import { LIMITATIONS_V2 } from "./render-pdf-v2";
@@ -421,6 +422,45 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
       // Full width; Work Type(s), Instruction and Action Required widened (change 8).
       const W = [907, 1077, 1587, 2268, 2324, 1361, 942];
       c.push(gridTable(INSTRUCTION_HEADERS, W, rows.map((cells) => cells.map((t, i) => (i === 6 && t !== "Ongoing" ? [run(t, { size: 15, color: "888888" })] : t)))));
+    }
+    sections.push({ properties: portrait, ...portraitHF, children: c });
+  }
+
+  // ===================== INSPECTION CHECKLIST (if started) =====================
+  if (v2.checklist) {
+    const cl = v2.checklist;
+    const newNo = outline.find((e) => e.key === "4")?.no || "4";
+    const c: any[] = [h1("checklist"),
+      para(`The following items of the ${cl.name} checklist were assessed on this visit. Items found not satisfactory have been raised as records; the reason and the action required are given in section ${newNo}.`)];
+    if (!cl.installObserved) c.push(para("Panel installation was not underway at the time of this visit, so the installation items were not assessed."));
+    if (cl.sections.length === 0) c.push(para("No checklist items were recorded."));
+    const hexC = (rgb: [number, number, number]) => rgb.map((n) => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+    const RESULT_COLOURS: Record<string, [number, number, number]> = { "Satisfactory": [21, 128, 61], "Not satisfactory": [185, 28, 28], "Not witnessed": [100, 100, 100] };
+    // 10 + 62 + 30 + 82.6 mm of the 184.6 mm text width
+    const W = [567, 3515, 1701, CONTENT_W - 567 - 3515 - 1701];
+    for (const sec of cl.sections) {
+      c.push(h3(sec.location ? `Location ${sec.location}` : "Site-wide"));
+      const rows: Cell[][] = sec.rows.map((r) => {
+        const text = checklistCommentText({ comment: r.comment, uid: null });
+        const commentCell: Cell = r.uid
+          ? [
+              ...(text ? [run(`${text}${/[.!?]$/.test(text) ? "" : "."} `, { size: 15 })] : []),
+              run("See ", { size: 15 }),
+              ...(r.defectId != null && detailIds.has(r.defectId)
+                ? [new InternalHyperlink({ anchor: anchorFor(r.defectId), children: [run(r.uid, { size: 15, style: "Hyperlink" })] })]
+                : [run(r.uid, { size: 15 })]),
+              run(".", { size: 15 }),
+            ]
+          : text;
+        return [
+          [run(r.no, { size: 15 })],
+          [run(r.title, { size: 15 })],
+          [run(r.result, { size: 15, bold: true, color: hexC(RESULT_COLOURS[r.result] || [0, 0, 0]) })],
+          commentCell,
+        ];
+      });
+      c.push(gridTable(["No.", "Item", "Result", "Comment"], W, rows));
+      c.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     }
     sections.push({ properties: portrait, ...portraitHF, children: c });
   }

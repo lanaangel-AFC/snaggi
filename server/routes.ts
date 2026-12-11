@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import express from "express";
 import { registerDictationRoutes } from "./word-library";
+import { registerChecklistRoutes, getChecklistForReport, deleteChecklistForReport } from "./checklists";
 import { createServer, type Server } from "http";
 import { storage, dataDir, sqlite, getGlobalSettings, addGlobalWorkType, cleanupCustomWorkTypes, addToCategoryLibrary, removeFromCategoryLibrary, isNoteRecord, nextNoteRef, hasEarlierCopies } from "./storage";
 import {
@@ -194,6 +195,8 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
+  // Inspection checklists (shared/checklists.ts).
+  registerChecklistRoutes(app);
   // WP7: dictation with the shared AFC word library (github.com/lanaangel-AFC/afc-word-library).
   registerDictationRoutes(app, {
     dataDir,
@@ -870,6 +873,7 @@ export async function registerRoutes(
 
   app.delete("/api/reports/:id", async (req, res) => {
     await storage.deleteReport(Number(req.params.id));
+    deleteChecklistForReport(Number(req.params.id));
     res.status(204).end();
   });
 
@@ -1815,6 +1819,8 @@ export async function registerRoutes(
         // rectification reviews still awaiting closure (already scoped; see helper).
         bracketReviews: (project as any).bracketActions ? bracketReviewsForInspection(project.id, report.id, sortedReports) : [],
         reviewsScoped: true },
+      // Inspection checklist for this inspection (null when none was started).
+      checklist: getChecklistForReport(report.id),
       // WP6: Project Instructions as they stood for this report (new projects only).
       projectInstructions: (project.featureVersion ?? 1) >= 2
         ? instructionsForReport(project.id, windowEnd).map((i) => ({ ...i, workTypeLabels: i.workTypes.map((c) => labelForWorkType(project, c)) }))

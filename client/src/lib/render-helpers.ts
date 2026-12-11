@@ -481,7 +481,7 @@ export function sortByUid(a: any, b: any): number {
 export function uidNomenclatureSentence(project: any, records: any[] = []): string {
   const fmt = parseUidFormat(project?.uidFormat);
   if (!fmt) return "The UID comprises the following components: Area Ref \u2013 Work item \u2013 Sequential identifier.";
-  let sentence = `The UID comprises the following components: ${describeUidFormat(fmt)}.`;
+  let sentence = `The UID comprises the following components: ${describeUidFormat(fmt).replace(/\.$/, "")}.`;
   let sample: Record<string, any> | null = null;
   let sampleWorkType = "";
   for (const r of records || []) {
