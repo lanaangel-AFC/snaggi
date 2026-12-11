@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import express from "express";
 import { registerDictationRoutes } from "./word-library";
-import { registerChecklistRoutes, getChecklistForReport, deleteChecklistForReport } from "./checklists";
+import { registerChecklistRoutes, getChecklistForReport, deleteChecklistForReport, listChecklistPhotos } from "./checklists";
 import { createServer, type Server } from "http";
 import { storage, dataDir, sqlite, getGlobalSettings, addGlobalWorkType, cleanupCustomWorkTypes, addToCategoryLibrary, removeFromCategoryLibrary, isNoteRecord, nextNoteRef, hasEarlierCopies } from "./storage";
 import {
@@ -37,6 +37,33 @@ const uploadDir = path.join(dataDir, "uploads");
 const thumbDir = path.join(dataDir, "thumbs");
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 if (!fs.existsSync(thumbDir)) fs.mkdirSync(thumbDir, { recursive: true });
+
+// Delete checklist photo files (original and thumbnail).
+function removeChecklistFiles(names: string[]) {
+  for (const n of names) {
+    for (const dir of [uploadDir, thumbDir]) {
+      try { const f = path.join(dir, path.basename(n)); if (fs.existsSync(f)) fs.unlinkSync(f); } catch { /* ignore */ }
+    }
+  }
+}
+
+// Shrink an uploaded original (max 2000 px) and write the 800 px export thumbnail.
+async function processUploadedPhoto(filename: string) {
+  const origPath = path.join(uploadDir, filename);
+  const tmpPath = `${origPath}.resized.tmp`;
+  try {
+    await sharp(origPath).rotate().resize(2000, 2000, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toFile(tmpPath);
+    fs.renameSync(tmpPath, origPath);
+  } catch (err) {
+    console.warn("Checklist photo resize failed; keeping raw upload:", err);
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+  }
+  try {
+    await sharp(origPath).rotate().resize(800, 800, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 72 }).toFile(path.join(thumbDir, filename));
+  } catch (err) {
+    console.warn("Checklist thumbnail failed:", err);
+  }
+}
 
 const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadDir),
@@ -196,7 +223,7 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   // Inspection checklists (shared/checklists.ts).
-  registerChecklistRoutes(app);
+  registerChecklistRoutes(app, removeChecklistFiles);
   // WP7: dictation with the shared AFC word library (github.com/lanaangel-AFC/afc-word-library).
   registerDictationRoutes(app, {
     dataDir,
@@ -873,7 +900,7 @@ export async function registerRoutes(
 
   app.delete("/api/reports/:id", async (req, res) => {
     await storage.deleteReport(Number(req.params.id));
-    deleteChecklistForReport(Number(req.params.id));
+    removeChecklistFiles(deleteChecklistForReport(Number(req.params.id)));
     res.status(204).end();
   });
 
@@ -1611,6 +1638,37 @@ export async function registerRoutes(
     }
 
     res.status(201).json(photo);
+  });
+
+  // === Checklist photos (per item, per location) ===
+  app.post("/api/checklists/:id/photos", upload.single("photo"), async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+    const id = Number(req.params.id);
+    const cl: any = sqlite.prepare(`SELECT id FROM inspection_checklists WHERE id = ?`).get(id);
+    const entryKey = String(req.body.entryKey || "");
+    if (!cl || !/^[A-Za-z]+@[A-Z0-9.]*$/.test(entryKey)) {
+      removeChecklistFiles([req.file.filename]);
+      return res.status(400).json({ message: "Unknown checklist item" });
+    }
+    await processUploadedPhoto(req.file.filename);
+    const info = sqlite.prepare(`INSERT INTO checklist_photos (checklist_id, entry_key, filename, caption, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .run(id, entryKey, req.file.filename, String(req.body.caption || "").slice(0, 500), new Date().toISOString());
+    const photo = listChecklistPhotos(id).find((p) => p.id === Number(info.lastInsertRowid));
+    res.status(201).json(photo);
+  });
+
+  app.patch("/api/checklist-photos/:id", (req, res) => {
+    const id = Number(req.params.id);
+    sqlite.prepare(`UPDATE checklist_photos SET caption = ? WHERE id = ?`).run(String(req.body?.caption ?? "").slice(0, 500), id);
+    res.json({ ok: true });
+  });
+
+  app.delete("/api/checklist-photos/:id", (req, res) => {
+    const id = Number(req.params.id);
+    const row: any = sqlite.prepare(`SELECT filename FROM checklist_photos WHERE id = ?`).get(id);
+    sqlite.prepare(`DELETE FROM checklist_photos WHERE id = ?`).run(id);
+    if (row) removeChecklistFiles([row.filename]);
+    res.status(204).end();
   });
 
   // Serve compressed thumbnails for report exports

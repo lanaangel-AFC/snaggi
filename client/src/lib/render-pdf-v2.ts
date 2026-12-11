@@ -821,28 +821,74 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
     para(`The following items of the ${cl.name} checklist were assessed on this visit. Items found not satisfactory have been raised as records; the reason and the action required are given in section ${newNo}.`);
     if (!cl.installObserved) para("Panel installation was not underway at the time of this visit, so the installation items were not assessed.");
     if (cl.sections.length === 0) para("No checklist items were recorded.");
+    // Photos for one checklist row: three across, each fitted in its box at its true
+    // proportions, with "Photo n" and the caption underneath.
+    const checklistPhotos = async (photos: any[]) => {
+      const gap = 4; const w = (cw() - gap * 2) / 3; const boxH = w * 0.75; const capLH = 3.2;
+      y += 1;
+      for (let i = 0; i < photos.length; i += 3) {
+        const row = photos.slice(i, i + 3);
+        doc.setFont(FONT, "normal"); doc.setFontSize(7);
+        const caps = row.map((p: any, j: number) => doc.splitTextToSize(`Photo ${i + j + 1}${p.caption ? ` \u2014 ${p.caption}` : ""}`, w) as string[]);
+        const capH = Math.max(...caps.map((c) => c.length)) * capLH;
+        if (y + boxH + capH + 4 > limit()) newPage();
+        for (let j = 0; j < row.length; j++) {
+          const x = margin + j * (w + gap);
+          const blob = await loadImageBlob(row[j].filename);
+          let im: { dataUrl: string; width: number; height: number } | null = null;
+          if (blob) { try { im = await compressImageWithSize(blob, 900, 0.75); } catch { im = null; } }
+          if (im && im.width > 0 && im.height > 0) {
+            const sc = Math.min(w / im.width, boxH / im.height);
+            const iw = im.width * sc, ih = im.height * sc;
+            doc.addImage(im.dataUrl, "JPEG", x + (w - iw) / 2, y + (boxH - ih) / 2, iw, ih);
+          } else {
+            doc.setDrawColor(180); doc.rect(x, y, w, boxH); doc.setFontSize(7); doc.setTextColor(120); doc.text("[Photo unavailable]", x + 3, y + boxH / 2);
+          }
+          doc.setFont(FONT, "normal"); doc.setFontSize(7); doc.setTextColor(90);
+          doc.text(caps[j], x, y + boxH + 3.2);
+          doc.setTextColor(0);
+        }
+        y += boxH + capH + 4;
+      }
+    };
     for (const sec of cl.sections) {
       h3(sec.location ? `Location ${sec.location}` : "Site-wide", 30);
-      const rows = sec.rows;
-      // 10 + 62 + 30 + 82.6 = 184.6 mm
-      autoTable(doc, {
-        startY: y, head: [["No.", "Item", "Result", "Comment"]],
-        body: rows.map((r) => [r.no, r.title, r.result, checklistCommentText(r)]),
-        margin: { left: margin, right: margin, top: TOP }, styles: tableStyles, headStyles: tableHead,
-        columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 62 }, 2: { cellWidth: 30, fontStyle: "bold" }, 3: { cellWidth: 82.6 } },
-        ...tableHook,
-        didParseCell: (h: any) => {
-          if (h.section !== "body" || h.column.index !== 2) return;
-          const r = rows[h.row.index]?.result;
-          h.cell.styles.textColor = CHECKLIST_RESULT_COLOURS[r] || 0;
-        },
-        didDrawCell: (h: any) => {
-          if (h.section !== "body" || h.column.index !== 3) return;
-          const r = rows[h.row.index];
-          if (r?.defectId != null && detailIds.has(r.defectId)) uidLinks.push({ page: pageNo(), x: h.cell.x, y: h.cell.y, w: h.cell.width, h: h.cell.height, id: r.defectId });
-        },
-      });
-      afterTable();
+      // Rows are drawn in runs; a run ends at a row with photos, which follow it directly.
+      let first = true;
+      let run: any[] = [];
+      const flush = (keepWithPhotos = false) => {
+        if (!run.length) return;
+        // A row followed by photos is drawn on its own, after making sure it and the
+        // first row of photos fit on the page together.
+        if (keepWithPhotos && run.length > 1) { const last = run.pop(); flush(); run = [last]; }
+        if (keepWithPhotos) { const w = (cw() - 8) / 3; ensure(14 + w * 0.75 + 8); }
+        const rows = run; run = [];
+        // 10 + 62 + 30 + 82.6 = 184.6 mm
+        autoTable(doc, {
+          startY: y, head: [["No.", "Item", "Result", "Comment"]], showHead: first ? "firstPage" : "never",
+          body: rows.map((r) => [r.no, r.title, r.result, checklistCommentText(r)]),
+          margin: { left: margin, right: margin, top: TOP }, styles: tableStyles, headStyles: tableHead,
+          columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 62 }, 2: { cellWidth: 30, fontStyle: "bold" }, 3: { cellWidth: 82.6 } },
+          ...tableHook,
+          didParseCell: (h: any) => {
+            if (h.section !== "body" || h.column.index !== 2) return;
+            h.cell.styles.textColor = CHECKLIST_RESULT_COLOURS[rows[h.row.index]?.result] || 0;
+          },
+          didDrawCell: (h: any) => {
+            if (h.section !== "body" || h.column.index !== 3) return;
+            const r = rows[h.row.index];
+            if (r?.defectId != null && detailIds.has(r.defectId)) uidLinks.push({ page: pageNo(), x: h.cell.x, y: h.cell.y, w: h.cell.width, h: h.cell.height, id: r.defectId });
+          },
+        });
+        first = false;
+        y = (doc as any).lastAutoTable.finalY + 1;
+      };
+      for (const r of sec.rows) {
+        run.push(r);
+        if (r.photos?.length) { flush(true); await checklistPhotos(r.photos); }
+      }
+      flush();
+      y += PARA_GAP;
     }
   }
 

@@ -7,6 +7,11 @@ import {
   type InspectionChecklist, type ChecklistEntry,
 } from "@shared/checklists";
 
+export function listChecklistPhotos(checklistId: number) {
+  return (sqlite.prepare(`SELECT * FROM checklist_photos WHERE checklist_id = ? ORDER BY created_at, id`).all(checklistId) as any[])
+    .map((p) => ({ id: p.id, entryKey: p.entry_key, filename: p.filename, caption: p.caption || "", createdAt: p.created_at }));
+}
+
 function rowToChecklist(r: any): InspectionChecklist | null {
   if (!r) return null;
   const j = (v: any, d: any) => { try { const x = JSON.parse(v); return x ?? d; } catch { return d; } };
@@ -16,6 +21,7 @@ function rowToChecklist(r: any): InspectionChecklist | null {
     locations: Array.isArray(j(r.locations, [])) ? j(r.locations, []) : [],
     entries: j(r.entries, {}) || {},
     createdAt: r.created_at, updatedAt: r.updated_at || r.created_at,
+    photos: listChecklistPhotos(r.id),
   };
 }
 
@@ -27,8 +33,22 @@ function getChecklist(id: number): InspectionChecklist | null {
   return rowToChecklist(sqlite.prepare(`SELECT * FROM inspection_checklists WHERE id = ?`).get(id));
 }
 
-export function deleteChecklistForReport(reportId: number) {
-  sqlite.prepare(`DELETE FROM inspection_checklists WHERE report_id = ?`).run(reportId);
+// Removes the inspection's checklist and its photo rows; returns the photo filenames so
+// the caller can delete the files.
+export function deleteChecklistForReport(reportId: number): string[] {
+  const cl: any = sqlite.prepare(`SELECT id FROM inspection_checklists WHERE report_id = ?`).get(reportId);
+  if (!cl) return [];
+  const files = listChecklistPhotos(cl.id).map((p) => p.filename);
+  sqlite.prepare(`DELETE FROM checklist_photos WHERE checklist_id = ?`).run(cl.id);
+  sqlite.prepare(`DELETE FROM inspection_checklists WHERE id = ?`).run(cl.id);
+  return files;
+}
+
+// Removes a location's photo rows; returns their filenames.
+function deleteLocationPhotos(checklistId: number, loc: string): string[] {
+  const rows = listChecklistPhotos(checklistId).filter((p) => p.entryKey.endsWith(`@${loc}`));
+  for (const p of rows) sqlite.prepare(`DELETE FROM checklist_photos WHERE id = ?`).run(p.id);
+  return rows.map((p) => p.filename);
 }
 
 const clean = (v: unknown, max = 4000) => String(v ?? "").slice(0, max);
@@ -49,7 +69,7 @@ function cleanEntry(raw: any, prev?: ChecklistEntry): ChecklistEntry {
   };
 }
 
-export function registerChecklistRoutes(app: Express) {
+export function registerChecklistRoutes(app: Express, removeFiles: (names: string[]) => void = () => {}) {
   app.get("/api/checklist-templates", (_req, res) => {
     res.json(CHECKLIST_TEMPLATES);
   });
@@ -105,6 +125,7 @@ export function registerChecklistRoutes(app: Express) {
       const linked = Object.entries(entries).some(([k, e]) => k.endsWith(`@${loc}`) && e.defectId);
       if (linked) return res.status(400).json({ message: `${loc} has a record raised from the checklist. Delete that record first.` });
       locations = locations.filter((l) => l !== loc);
+      removeFiles(deleteLocationPhotos(id, loc));
       for (const k of Object.keys(entries)) if (k.endsWith(`@${loc}`)) delete entries[k];
     }
     if (body.entries && typeof body.entries === "object") {

@@ -66,72 +66,66 @@ export const FACADE_RECLAD_VMU_PMU: ChecklistTemplate = {
       specRef: "2.6.1, 6.6, App F item 1d",
     },
     {
-      no: 3, key: "noise", title: "Noise demonstration", scope: "visit", installOnly: true,
-      criteria: "Noise during VMU install within Acoustic Specification hours and limits; result recorded.",
-      specRef: "6.6; Duratec ITP item 11",
-      measure: { fields: [{ key: "reading", label: "Reading", unit: "dB(A)" }, { key: "limit", label: "Limit", unit: "dB(A)" }], tolerance: "Reading not above the limit" },
-    },
-    {
-      no: 4, key: "panelId", title: "Panel ID and location", scope: "location",
+      no: 3, key: "panelId", title: "Panel ID and location", scope: "location",
       criteria: "Panel marked with ID matching the shop drawings (IFC Rev 2) and the agreed VMU/PMU mark-up. Markings removable or concealed once installed.",
       specRef: "6.3.4, 5.2.1, App F item 3b.iii",
     },
     {
-      no: 5, key: "finish", title: "Finish, face and coating", scope: "location",
+      no: 4, key: "finish", title: "Finish, face and coating", scope: "location",
       criteria: "3 mm solid aluminium, element13 Silver 3001, matches approved sample; no colour or gloss variation. Sight along the face at a low angle: no stiffener or tape read-through, dimpling or waviness. Edges free of burrs; coating free of scratches, chips and edge damage.",
       specRef: "5.2.1, 3.2, 4.7, App D",
     },
     {
-      no: 6, key: "folds", title: "Folds, corners and stiffeners", scope: "location",
+      no: 5, key: "folds", title: "Folds, corners and stiffeners", scope: "location",
       criteria: "Clean sharp folds; no cracking, whitening or coating crazing at bends. Angle stiffeners at all bends and corners set in structural sealant. EX30 stiffeners at max 300 mm (corner zone) or 450 mm (general), ends mechanically fixed, structural silicone continuous with no voids (VHB only secondary).",
       specRef: "3.2, 5.7.2, App D (Folding, Stiffeners); Duratec ITP item 8",
       measure: { fields: [{ key: "corner", label: "Max stiffener spacing, corner zone", unit: "mm" }, { key: "general", label: "Max stiffener spacing, general", unit: "mm" }], tolerance: "≤ 300 mm corner zone, ≤ 450 mm general" },
     },
     {
-      no: 7, key: "hooks", title: "Hook extrusions and weep holes", scope: "location",
+      no: 6, key: "hooks", title: "Hook extrusions and weep holes", scope: "location",
       criteria: "EX28 hooks pre-fixed at drawn centres with 316 stainless fasteners, not overdriven, isolation where drawn. Weep holes where drawn, min 10 mm, clear of swarf, concealed from view.",
       specRef: "3.4, 5.5, 5.6, 5.10.3",
       measure: { fields: [{ key: "weep", label: "Smallest weep", unit: "mm" }], tolerance: "≥ 10 mm" },
     },
     {
-      no: 8, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
+      no: 7, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
       criteria: "ACP, non-compliant insulation, wall wrap and plastic/timber packers removed. Retained framing sound, no significant corrosion; members under 1.15 mm BMT replaced. Curtain wall, gaskets, glazing, fire stops and smoke seals undamaged or reinstated.",
       specRef: "1.2.1, 3.6, 4.2, App F items 2c–2h",
     },
     {
-      no: 9, key: "subframe", title: "Subframe and hook rails", scope: "location",
+      no: 8, key: "subframe", title: "Subframe and hook rails", scope: "location",
       criteria: "Alloy and sections as drawn; 12G 316 stainless screws at 300 mm centres; plumb and level within ±3 mm per 3 m.",
       specRef: "5.5, 5.6; External Cladding WMS 9.2",
       measure: { fields: [{ key: "deviation", label: "Max deviation per 3 m", unit: "mm" }], tolerance: "≤ 3 mm per 3 m" },
     },
     {
-      no: 10, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
+      no: 9, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
       criteria: "Isolation tape or approved separation wherever aluminium, galvanised and stainless steel touch. Compliant non-conductive packers only; extra subframe instead of tall packer stacks.",
       specRef: "5.10.3, 5.10.8, App F items 7e, 9d",
     },
     {
-      no: 11, key: "closein", title: "Framing checked before close-in", scope: "location",
+      no: 10, key: "closein", title: "Framing checked before close-in", scope: "location",
       criteria: "Framing, fixings and isolation inspected and photographed before panels close them in.",
       specRef: "Duratec ITP item 13",
     },
     {
-      no: 12, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
+      no: 11, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
       criteria: "Full hook engagement along the panel length before release; secured with 14G 316 stainless screws with Loctite where drawn; not overdriven.",
       specRef: "5.6.2; Duratec ITP item 12",
     },
     {
-      no: 13, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
+      no: 12, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
       criteria: "Joints 15 mm ±3 mm, even and flush; lines match adjacent panels and existing façade.",
       specRef: "App F items 7b, 7f, 8a",
       measure: { fields: [{ key: "min", label: "Narrowest joint", unit: "mm" }, { key: "max", label: "Widest joint", unit: "mm" }], tolerance: "12 to 18 mm" },
     },
     {
-      no: 14, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
+      no: 13, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
       criteria: "Inside corner angle fitted, joints even, flashing and seal continuous. Secondary flashings and seal laps at new/existing junctions; drainage continuous to outside. Prosil 41LM, correct backer rod not pierced, clean dry surfaces, primer if required, tooled flat or concave; open drained joints left open; weeps clear.",
       specRef: "3.4, 5.7.3, 5.10.2, App F items 7g, 7i, 8c",
     },
     {
-      no: 15, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
+      no: 14, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
       criteria: "View from oblique angles, close up and from ground in different light; record any oil canning or distortion. Consistent colour and gloss; no install damage. Benchmark photos from fixed, recorded positions.",
       specRef: "5.2.1; Duratec ITP item 18",
     },
@@ -147,12 +141,25 @@ export function getChecklistTemplate(key: unknown): ChecklistTemplate | null {
 export type Witnessed = "" | "witnessed" | "not_witnessed";
 export type Outcome = "" | "satisfactory" | "not_satisfactory";
 
+// Witnessed items need at least one photo.
+export function needsPhoto(e: ChecklistEntry | undefined): boolean {
+  return e?.witnessed === "witnessed";
+}
+
 export interface ChecklistEntry {
   witnessed: Witnessed;
   outcome: Outcome;
   comment: string;
   measurements: Record<string, string>;
   defectId?: number | null; // record raised for a Not satisfactory answer
+}
+
+export interface ChecklistPhoto {
+  id: number;
+  entryKey: string;
+  filename: string;
+  caption: string;
+  createdAt: string;
 }
 
 export interface InspectionChecklist {
@@ -163,6 +170,7 @@ export interface InspectionChecklist {
   installObserved: boolean;
   locations: string[];
   entries: Record<string, ChecklistEntry>; // keyed by entryKey(item, location)
+  photos?: ChecklistPhoto[];
   createdAt: string;
   updatedAt: string;
 }
@@ -197,10 +205,6 @@ export function measurementWithin(item: ChecklistItem, m: Record<string, string>
     return isFinite(v) ? v : null;
   };
   switch (item.key) {
-    case "noise": {
-      const r = n("reading"), l = n("limit");
-      return r == null || l == null ? null : r <= l;
-    }
     case "folds": {
       const c = n("corner"), g = n("general");
       if (c == null && g == null) return null;
@@ -249,6 +253,7 @@ export interface ChecklistReportRow {
   result: string;
   comment: string;
   defectId: number | null;
+  photos: ChecklistPhoto[];
 }
 export interface ChecklistReportSection {
   location: string | null; // null = once-per-visit items
@@ -265,7 +270,9 @@ export function checklistReportSections(cl: InspectionChecklist | null | undefin
     const result = resultLabel(e);
     if (!e || !result) return null;
     const bits = [measurementSummary(it, e.measurements), String(e.comment || "").trim()].filter(Boolean);
-    return { no: String(it.no), title: it.title, result, comment: bits.join(". "), defectId: e.defectId ?? null };
+    const key = entryKey(it, loc);
+    const photos = (cl.photos || []).filter((p) => p.entryKey === key);
+    return { no: String(it.no), title: it.title, result, comment: bits.join(". "), defectId: e.defectId ?? null, photos };
   };
   const out: ChecklistReportSection[] = [];
   const visitRows = tpl.items.filter((i) => i.scope === "visit" && show(i)).map((i) => rowFor(i, "")).filter(Boolean) as ChecklistReportRow[];
