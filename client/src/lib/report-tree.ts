@@ -19,6 +19,7 @@ import { formatLocation, getLocationDimensions } from "@shared/location";
 import { sortByUid } from "./render-helpers";
 import { usesRecordWording } from "./wording";
 import { isInActionList } from "./action-list";
+import { checklistReportSections, getChecklistTemplate, type ChecklistReportRow } from "@shared/checklists";
 
 export type ProfileKey = "contractor" | "client";
 
@@ -295,6 +296,9 @@ export type ReportTreeV2 = {
   runningOpen: CategoryGroup[];
   // Record ids that have a full entry in section 4 or 5 (UIDs in 2.2 link to these).
   detailIds: number[];
+  // Inspection Checklist (only when one was started on this inspection): answered items,
+  // site-wide first then each location. Rows that raised a record carry its UID.
+  checklist: { name: string; installObserved: boolean; sections: Array<{ location: string | null; rows: Array<ChecklistReportRow & { uid: string | null }> }> } | null;
   // Every record (notes included) this audience sees on this report. Section 7 shows the
   // elevations with a pin for one of these, and only those pins.
   elevationRecordIds: number[];
@@ -725,6 +729,17 @@ export function buildReportTree(
     const closedThisInspection = groupsV2(closedThis, false);
     const detailIds: number[] = [];
     for (const g of [...newThisInspection, ...closedThisInspection]) if (g.kind === "itemise") for (const d of g.defects) detailIds.push(d.id);
+    const cl = data?.checklist || null;
+    const clTpl = cl ? getChecklistTemplate(cl.templateKey) : null;
+    const uidById = new Map<number, string>(allDefectsRaw.map((d: any) => [d.id, d.uid]));
+    const checklist = cl && clTpl ? {
+      name: clTpl.name,
+      installObserved: !!cl.installObserved,
+      sections: checklistReportSections(cl).map((sec) => ({
+        ...sec,
+        rows: sec.rows.map((r) => ({ ...r, uid: r.defectId != null ? (uidById.get(r.defectId) ?? null) : null })),
+      })),
+    } : null;
     v2 = {
       actionList: groupsV2(actionRecords, false, true),
       newThisInspection,
@@ -733,6 +748,7 @@ export function buildReportTree(
       closedBrackets: bracketRows.filter(bracketClosedThis),
       runningOpen: groupsV2(runningOpen, true),
       detailIds,
+      checklist,
       elevationRecordIds: audienceDefects.map((d) => d.id),
     };
   }

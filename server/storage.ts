@@ -382,6 +382,20 @@ sqlite.exec(`CREATE TABLE IF NOT EXISTS bracket_reviews (
   created_at TEXT NOT NULL,
   updated_at TEXT
 )`);
+// Inspection checklists (e.g. Façade reclad VMU/PMU preparation): one per inspection.
+// locations = JSON array of location IDs checked; entries = JSON object of answers keyed
+// "item@location" (see shared/checklists.ts).
+sqlite.exec(`CREATE TABLE IF NOT EXISTS inspection_checklists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_id INTEGER NOT NULL,
+  project_id INTEGER NOT NULL,
+  template_key TEXT NOT NULL,
+  install_observed INTEGER NOT NULL DEFAULT 0,
+  locations TEXT NOT NULL DEFAULT '[]',
+  entries TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+)`);
 // Link each review to one inspection. Existing reviews go to the inspection that was
 // current when they were entered (the latest one started before them), once.
 safeAddColumn("bracket_reviews", "report_id", "INTEGER");

@@ -1,5 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { InspectionPeople } from "@/components/inspection-people";
+import { InspectionChecklistPanel, StartChecklistButton } from "@/components/InspectionChecklist";
+import type { InspectionChecklist } from "@shared/checklists";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link, useParams, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -115,6 +117,10 @@ export default function ReportDetail() {
 
   const { data: defects, isLoading: defectsLoading } = useQuery<Defect[]>({
     queryKey: [`/api/reports/${reportId}/defects`],
+  });
+  // Inspection checklist (if one was started on this inspection).
+  const { data: checklist } = useQuery<InspectionChecklist | null>({
+    queryKey: [`/api/reports/${reportId}/checklist`],
   });
 
   // WP6: Project Instructions (new projects only) — project-wide, listed newest first.
@@ -890,6 +896,10 @@ export default function ReportDetail() {
           </Link>
         )}
 
+        {usesRecordWording(project as any) && (
+          <StartChecklistButton projectId={Number(projectId)} reportId={Number(reportId)} />
+        )}
+
         {/* §2.2 — Bulk regenerate action summaries for this report. Only useful when
             there are stale rows; we still show it so the user can refresh after edits. */}
         {!!defects?.length && (
@@ -911,7 +921,7 @@ export default function ReportDetail() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="secondary"
-              disabled={!!generating || !defects?.length}
+              disabled={!!generating || (!defects?.length && !checklist)}
             >
               <FileDown className="w-4 h-4 mr-2" />
               {generating ? "Generating..." : "Export Report"}
@@ -975,6 +985,8 @@ export default function ReportDetail() {
           Share
         </Button>
       </div>
+
+      <InspectionChecklistPanel projectId={Number(projectId)} reportId={Number(reportId)} defects={(defects as any[]) || []} />
 
       {instructionsEnabled && instructions.length > 0 && (
         <div className="mb-8" data-testid="instructions-list">

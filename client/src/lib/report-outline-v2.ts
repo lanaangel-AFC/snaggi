@@ -11,6 +11,7 @@
 //                              a level 3 heading (2.3.1, 2.3.2 …), then Program and Stage
 //                              Map if present.
 //   3. Project Instructions
+//   (Inspection Checklist)     Only when a checklist was started; later sections renumber.
 //   4. New This Inspection
 //   5. Closed This Inspection
 //   6. Running List of Open Items
@@ -80,11 +81,15 @@ export function buildOutlineV2(tree: ReportTree, elevations: Array<{ id: number;
   if (tree.projectStatus.stageMap) s2.push(["2.stagemap", "Stage Map"]);
   section(2, "2", "Project Status", s2);
 
-  section(3, "3", "Project Instructions", []);
-  section(4, "4", "New This Inspection", []);
-  section(5, "5", "Closed This Inspection", []);
-  section(6, "6", "Running List of Open Items", []);
-  section(7, "7", "Elevations", elevations.map((e): Sub => [`7.elevation.${e.id}`, e.name]));
+  // Inspection Checklist (only when one was started on this inspection) sits after the
+  // Project Instructions; the later sections are numbered on from it.
+  let n = 3;
+  section(n++, "3", "Project Instructions", []);
+  if (tree.v2?.checklist) section(n++, "checklist", "Inspection Checklist", []);
+  section(n++, "4", "New This Inspection", []);
+  section(n++, "5", "Closed This Inspection", []);
+  section(n++, "6", "Running List of Open Items", []);
+  section(n, "7", "Elevations", elevations.map((e): Sub => [`7.elevation.${e.id}`, e.name]));
 
   appendicesV2(tree).forEach((a, i) => {
     out.push({ key: `appendix.${i}`, level: 1, no: `Appendix ${appendixLetter(i)}`, title: "" });
