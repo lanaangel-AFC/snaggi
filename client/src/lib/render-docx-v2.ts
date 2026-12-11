@@ -137,18 +137,18 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
 
   // ---- Tables ----
   type Cell = string | any[]; // plain text, or ready-made runs/links
-  const gridTable = (headers: string[], widths: number[], rows: Cell[][], o: { boldFirst?: boolean; cantSplit?: boolean } = {}) => new Table({
+  const gridTable = (headers: string[], widths: number[], rows: Cell[][], o: { boldFirst?: boolean; cantSplit?: boolean; head?: boolean; keepNext?: boolean } = {}) => new Table({
     width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: widths, layout: TableLayoutType.FIXED,
     rows: [
-      new TableRow({ tableHeader: true, children: headers.map((label, i) => new TableCell({
+      ...(o.head === false ? [] : [new TableRow({ tableHeader: true, children: headers.map((label, i) => new TableCell({
         width: { size: widths[i], type: WidthType.DXA },
         borders: { ...noBorders, bottom: { style: BorderStyle.SINGLE, size: 4, color: DARK_TEXT } },
         children: [new Paragraph({ spacing: { before: 30, after: 30 }, children: [run(label, { size: 15, bold: true, color: CAPTION_BLUE })] })],
-      })) }),
+      })) })]),
       ...rows.map((cells) => new TableRow({ cantSplit: o.cantSplit ?? true, children: cells.map((c, i) => new TableCell({
         width: { size: widths[i], type: WidthType.DXA },
         borders: { top: rowBorder, left: noBorder, right: noBorder, bottom: rowBorder },
-        children: [new Paragraph({ spacing: { before: 25, after: 25 }, children: Array.isArray(c) ? c : [run(c, { size: 15, bold: i === 0 && o.boldFirst !== false })] })],
+        children: [new Paragraph({ keepNext: o.keepNext, spacing: { before: 25, after: 25 }, children: Array.isArray(c) ? c : [run(c, { size: 15, bold: i === 0 && o.boldFirst !== false })] })],
       })) })),
     ],
   });
@@ -438,28 +438,69 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
     const RESULT_COLOURS: Record<string, [number, number, number]> = { "Satisfactory": [21, 128, 61], "Not satisfactory": [185, 28, 28], "Not witnessed": [100, 100, 100] };
     // 10 + 62 + 30 + 82.6 mm of the 184.6 mm text width
     const W = [567, 3515, 1701, CONTENT_W - 567 - 3515 - 1701];
+    const rowCells = (r: any): Cell[] => {
+      const text = checklistCommentText({ comment: r.comment, uid: null });
+      const commentCell: Cell = r.uid
+        ? [
+            ...(text ? [run(`${text}${/[.!?]$/.test(text) ? "" : "."} `, { size: 15 })] : []),
+            run("See ", { size: 15 }),
+            ...(r.defectId != null && detailIds.has(r.defectId)
+              ? [new InternalHyperlink({ anchor: anchorFor(r.defectId), children: [run(r.uid, { size: 15, style: "Hyperlink" })] })]
+              : [run(r.uid, { size: 15 })]),
+            run(".", { size: 15 }),
+          ]
+        : text;
+      return [
+        [run(r.no, { size: 15 })],
+        [run(r.title, { size: 15 })],
+        [run(r.result, { size: 15, bold: true, color: hexC(RESULT_COLOURS[r.result] || [0, 0, 0]) })],
+        commentCell,
+      ];
+    };
+    // Photos for one checklist row: three across at their true proportions, with
+    // "Photo n" and the caption underneath.
+    const third = Math.floor(CONTENT_W / 3);
+    const checklistPhotos = async (photos: any[]) => {
+      const out: any[] = [];
+      for (let k = 0; k < photos.length; k += 3) {
+        const cells: any[] = [];
+        for (let j = 0; j < 3; j++) {
+          const p = photos[k + j];
+          const kids: any[] = [];
+          if (p) {
+            const blob = await loadImageBlob(p.filename);
+            let im: { dataUrl: string; width: number; height: number } | null = null;
+            if (blob) { try { im = await compressImageWithSize(blob, 900, 0.75); } catch { im = null; } }
+            if (im && im.width > 0) {
+              let w = 215; let h = Math.round(w * im.height / im.width);
+              if (h > 161) { w = Math.round(215 * 161 / h); h = 161; }
+              kids.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 0 }, children: [new ImageRun({ data: dataUrlToBuffer(im.dataUrl), transformation: { width: w, height: h }, type: "jpg" })] }));
+            } else kids.push(para("[Photo unavailable]"));
+            kids.push(new Paragraph({ spacing: { before: 40, after: 100 }, children: [run(`Photo ${k + j + 1}`, { bold: true, size: 14, color: "5A5A5A" }), run(p.caption ? ` \u2014 ${safeText(p.caption)}` : "", { size: 14, color: "5A5A5A" })] }));
+          } else kids.push(new Paragraph({ children: [] }));
+          cells.push(new TableCell({ width: { size: third, type: WidthType.DXA }, borders: noBorders, children: kids }));
+        }
+        out.push(new Table({ width: { size: third * 3, type: WidthType.DXA }, columnWidths: [third, third, third], layout: TableLayoutType.FIXED, rows: [new TableRow({ cantSplit: true, children: cells })] }));
+      }
+      return out;
+    };
     for (const sec of cl.sections) {
       c.push(h3(sec.location ? `Location ${sec.location}` : "Site-wide"));
-      const rows: Cell[][] = sec.rows.map((r) => {
-        const text = checklistCommentText({ comment: r.comment, uid: null });
-        const commentCell: Cell = r.uid
-          ? [
-              ...(text ? [run(`${text}${/[.!?]$/.test(text) ? "" : "."} `, { size: 15 })] : []),
-              run("See ", { size: 15 }),
-              ...(r.defectId != null && detailIds.has(r.defectId)
-                ? [new InternalHyperlink({ anchor: anchorFor(r.defectId), children: [run(r.uid, { size: 15, style: "Hyperlink" })] })]
-                : [run(r.uid, { size: 15 })]),
-              run(".", { size: 15 }),
-            ]
-          : text;
-        return [
-          [run(r.no, { size: 15 })],
-          [run(r.title, { size: 15 })],
-          [run(r.result, { size: 15, bold: true, color: hexC(RESULT_COLOURS[r.result] || [0, 0, 0]) })],
-          commentCell,
-        ];
-      });
-      c.push(gridTable(["No.", "Item", "Result", "Comment"], W, rows));
+      // Rows are set out in runs; a run ends at a row with photos, which follow it directly.
+      let first = true;
+      let runRows: any[] = [];
+      const flush = (keepWithPhotos = false) => {
+        if (!runRows.length) return;
+        // A row followed by photos is set on its own and kept with them.
+        if (keepWithPhotos && runRows.length > 1) { const last = runRows.pop(); flush(); runRows = [last]; }
+        c.push(gridTable(["No.", "Item", "Result", "Comment"], W, runRows.map(rowCells), { head: first, keepNext: keepWithPhotos }));
+        first = false; runRows = [];
+      };
+      for (const r of sec.rows) {
+        runRows.push(r);
+        if (r.photos?.length) { flush(true); c.push(...(await checklistPhotos(r.photos))); }
+      }
+      flush();
       c.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     }
     sections.push({ properties: portrait, ...portraitHF, children: c });

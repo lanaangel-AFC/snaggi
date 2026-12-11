@@ -2,7 +2,7 @@
 // preparation). Witnessed / Not witnessed, then Satisfactory / Not satisfactory. A Not
 // satisfactory answer raises a normal record for the location (ID05-06) so it carries
 // forward until closed. Acceptance criteria are shown here for the inspector only.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -15,11 +15,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { DictationButton } from "@/components/DictationButton";
-import { ChevronDown, ChevronRight, Info, Plus, ClipboardCheck, X, ExternalLink, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, Plus, ClipboardCheck, X, ExternalLink, Loader2, Camera } from "lucide-react";
 import {
-  CHECKLIST_TEMPLATES, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemNoText,
-  type InspectionChecklist as Checklist, type ChecklistItem, type ChecklistEntry, type ChecklistTemplate,
+  CHECKLIST_TEMPLATES, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemNoText, needsPhoto,
+  type InspectionChecklist as Checklist, type ChecklistItem, type ChecklistEntry, type ChecklistTemplate, type ChecklistPhoto,
 } from "@shared/checklists";
+
+const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
 
 const ROLES = ["Contractor", "Consultant", "Client", "Project Manager", "Facility Manager"];
 
@@ -48,8 +50,10 @@ export function InspectionChecklistPanel({ projectId, reportId, defects }: Props
   const visitItems = tpl.items.filter((i) => i.scope === "visit" && visible(i));
   const locItems = tpl.items.filter((i) => i.scope === "location" && visible(i));
   const done = (i: ChecklistItem, loc: string) => {
-    const e = checklist.entries[entryKey(i, loc)];
-    return !!e && (e.witnessed === "not_witnessed" || (e.witnessed === "witnessed" && !!e.outcome));
+    const k = entryKey(i, loc);
+    const e = checklist.entries[k];
+    const hasPhoto = (checklist.photos || []).some((p) => p.entryKey === k);
+    return !!e && (e.witnessed === "not_witnessed" || (e.witnessed === "witnessed" && !!e.outcome && hasPhoto));
   };
   const total = visitItems.length + locItems.length * checklist.locations.length;
   const completed = visitItems.filter((i) => done(i, "")).length
@@ -260,6 +264,11 @@ function ItemRow({ tpl, item, location, checklist, defects, projectId, reportId,
             </div>
           )}
 
+          {entry.witnessed && (
+            <ItemPhotos checklistId={checklist.id} reportId={reportId} entryKey={key}
+              photos={(checklist.photos || []).filter((p) => p.entryKey === key)} required={needsPhoto(entry)} />
+          )}
+
           {ns && (record || entry.defectId ? (
             <div className="mt-2 text-xs flex items-center gap-2">
               <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-300">Record raised</Badge>
@@ -333,5 +342,91 @@ export function StartChecklistButton({ projectId, reportId }: { projectId: numbe
         </Button>
       ))}
     </>
+  );
+}
+
+// Photos for one checklist answer. After each photo is added, asks "Insert another photo?".
+function ItemPhotos({ checklistId, reportId, entryKey: key, photos, required }: {
+  checklistId: number; reportId: number; entryKey: string; photos: ChecklistPhoto[]; required: boolean;
+}) {
+  const { toast } = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [askAnother, setAskAnother] = useState(false);
+  const qk = [`/api/reports/${reportId}/checklist`];
+  const refresh = () => queryClient.invalidateQueries({ queryKey: qk });
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        const fd = new FormData();
+        fd.append("photo", file);
+        fd.append("entryKey", key);
+        const res = await fetch(`${API_BASE}/api/checklists/${checklistId}/photos`, { method: "POST", body: fd });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || `Upload failed (${res.status})`);
+      }
+      await refresh();
+      setAskAnother(true);
+    } catch (e: any) {
+      toast({ title: "Photo not added", description: e.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+  const remove = async (id: number) => {
+    if (!confirm("Delete this photo?")) return;
+    await apiRequest("DELETE", `/api/checklist-photos/${id}`);
+    refresh();
+  };
+  const saveCaption = async (id: number, caption: string) => {
+    await apiRequest("PATCH", `/api/checklist-photos/${id}`, { caption });
+    refresh();
+  };
+
+  return (
+    <div className="mt-2" data-testid={`photos-${key}`}>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFiles(e.target.files)} data-testid={`input-photo-${key}`} />
+      {photos.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 mb-2">
+          {photos.map((p, i) => (
+            <div key={p.id} className="relative">
+              <img src={`${API_BASE}/api/thumbs/${p.filename}`} alt={`Photo ${i + 1}`} className="w-full aspect-[4/3] object-cover rounded border" />
+              <button type="button" onClick={() => remove(p.id)} title="Delete photo"
+                className="absolute top-1 right-1 rounded-full bg-black/60 text-white p-0.5"><X className="w-3 h-3" /></button>
+              <CaptionInput initial={p.caption} placeholder={`Photo ${i + 1} caption (optional)`} onSave={(c) => saveCaption(p.id, c)} />
+            </div>
+          ))}
+        </div>
+      )}
+      {askAnother ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2" data-testid={`ask-another-${key}`}>
+          <span className="text-sm">Insert another photo?</span>
+          <Button size="sm" onClick={() => { setAskAnother(false); fileRef.current?.click(); }} data-testid={`button-another-yes-${key}`}>Yes</Button>
+          <Button size="sm" variant="outline" onClick={() => setAskAnother(false)} data-testid={`button-another-no-${key}`}>No</Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()} data-testid={`button-add-photo-${key}`}>
+            {uploading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Camera className="w-4 h-4 mr-1" />}
+            {photos.length === 0 ? "Add photo" : "Add another photo"}
+          </Button>
+          {required && photos.length === 0 && (
+            <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-300 text-[11px]">Photo required</Badge>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CaptionInput({ initial, placeholder, onSave }: { initial: string; placeholder: string; onSave: (c: string) => void }) {
+  const [v, setV] = useState(initial);
+  useEffect(() => setV(initial), [initial]);
+  return (
+    <Input className="mt-1 h-7 text-xs" value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)}
+      onBlur={() => { if (v !== initial) onSave(v); }} />
   );
 }

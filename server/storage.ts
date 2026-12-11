@@ -396,6 +396,15 @@ sqlite.exec(`CREATE TABLE IF NOT EXISTS inspection_checklists (
   created_at TEXT NOT NULL,
   updated_at TEXT
 )`);
+// Photos on checklist answers: entry_key matches the checklist entry ("folds@ID05").
+sqlite.exec(`CREATE TABLE IF NOT EXISTS checklist_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  checklist_id INTEGER NOT NULL,
+  entry_key TEXT NOT NULL,
+  filename TEXT NOT NULL,
+  caption TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+)`);
 // Link each review to one inspection. Existing reviews go to the inspection that was
 // current when they were entered (the latest one started before them), once.
 safeAddColumn("bracket_reviews", "report_id", "INTEGER");
