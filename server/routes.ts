@@ -1942,6 +1942,7 @@ export async function registerRoutes(
   type DefectRow = {
     id: number; uid: string; status: string; report_id: number;
     record_type: string | null; category_code: string | null; action_needed: number | null;
+    comment: string | null;
   };
 
   app.get("/api/elevations/:elevationId/markers", async (req, res) => {
@@ -2010,7 +2011,7 @@ export async function registerRoutes(
       const findInReport = (uids: string[], targetReport: number) => {
         const placeholders = uids.map(() => "?").join(", ");
         return sqlite.prepare(`
-          SELECT id, uid, status, report_id, record_type, category_code, action_needed
+          SELECT id, uid, status, report_id, record_type, category_code, action_needed, comment
           FROM defects
           WHERE project_id = ? AND report_id = ? AND uid IN (${placeholders})
           ORDER BY id DESC
@@ -2021,7 +2022,7 @@ export async function registerRoutes(
       const findLatest = (uids: string[]) => {
         const placeholders = uids.map(() => "?").join(", ");
         return sqlite.prepare(`
-          SELECT id, uid, status, report_id, record_type, category_code, action_needed
+          SELECT id, uid, status, report_id, record_type, category_code, action_needed, comment
           FROM defects
           WHERE project_id = ? AND uid IN (${placeholders})
           ORDER BY report_id DESC, id DESC
@@ -2056,7 +2057,7 @@ export async function registerRoutes(
         // pointing at a superseded row still resolves to something rather than an orphan.
         if (!row && marker.defectId) {
           row = sqlite.prepare(`
-            SELECT id, uid, status, report_id, record_type, category_code, action_needed
+            SELECT id, uid, status, report_id, record_type, category_code, action_needed, comment
             FROM defects WHERE id = ?
           `).get(marker.defectId) as DefectRow | undefined;
           if (row) via = "id";
@@ -2080,6 +2081,9 @@ export async function registerRoutes(
             inspectionNumber: inspectionNumbers.get(row.report_id) ?? null,
             inReport: reportId != null ? row.report_id === reportId : true,
             resolvedVia: via,
+            // The record's current observation wording, so the pin pop-up never shows the
+            // copy taken when the pin was placed.
+            comment: row.comment ?? "",
             lastPhoto: photo ? { filename: photo.filename, caption: photo.caption, slot: photo.slot } : null,
           },
         };
