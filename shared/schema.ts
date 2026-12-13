@@ -74,7 +74,7 @@ export const reports = sqliteTable("reports", {
   projectId: integer("project_id").notNull(),
   inspectionNumber: text("inspection_number").default(""),
   inspectionDate: text("inspection_date").default(""),
-  revision: text("revision").default("01"),
+  revision: text("revision").default("00"),
   locationsCovered: text("locations_covered").default(""),
   elevations: text("elevations").default("[]"), // JSON array of strings: elevation labels for this report
   attendees: text("attendees").default("[]"), // JSON array: [{name, company}]
