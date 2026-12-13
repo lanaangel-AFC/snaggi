@@ -169,13 +169,15 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
     doc.text(h.text, margin, y);
     y += 10;
   };
-  const h2 = (key: string) => {
+  // keepWith: room (mm) kept for what follows, so a heading is never left at the foot of
+  // a page without its text.
+  const h2 = (key: string, keepWith = 30) => {
     const h = outlineHeading(outline, key);
     // No number (an appendix name): the title starts at the margin.
     const ind = h.no ? HANG : 0;
     doc.setFont(FONT, "bold"); doc.setFontSize(14);
     const lines: string[] = doc.splitTextToSize(h.title, cw() - ind);
-    ensure(0.7 + lines.length * 6 + 14);
+    ensure(0.7 + lines.length * 6 + Math.min(keepWith, limit() - TOP - 20));
     // Set the heading font after ensure(): a page break draws the running header, which
     // leaves a small font behind (this is what shrank 1.4 at the top of a page).
     doc.setFont(FONT, "bold"); doc.setFontSize(14);
@@ -510,7 +512,7 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
       afterTable();
     }
   }
-  h2("2.action");
+  h2("2.action", 50); // heading, lead-in line, sub-heading and the first table rows
   para("Based on our observations, we recommend the following actions.");
   const brackets: any[] = tree.projectStatus.bracketActions || [];
   if (brackets.length > 0) {
@@ -544,7 +546,7 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
     h3(g.label, 24);
     actionTable(g.defects);
   }
-  if (tree.projectStatus.narratives.length > 0) h2("2.narratives");
+  if (tree.projectStatus.narratives.length > 0) h2("2.narratives", 45); // with 2.x.1 and its first lines
   // Narrative figures: two per row, each fitted inside its box at its true proportions
   // (never stretched), with the caption underneath when one is given.
   const narrativeFigureGrid = async (figs: Array<{ filename: string; caption: string }>) => {
@@ -716,11 +718,7 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
 
   // One record, flowing on from the previous one. A bold rule at the header/footer width
   // separates records (change 9 / answer 7); none at the top of a page.
-  const renderRecord = async (d: any, opts: { note?: boolean; rule?: boolean } = {}) => {
-    const asNote = !!opts.note;
-    const multi = Array.isArray(d.locations) && d.locations.length > 0;
-    const added = d.events ? new Set<number>(d.events.photosAddedThisInspection || []) : undefined;
-    const info: string[][] = asNote
+  const recordInfo = (d: any, asNote: boolean): string[][] => asNote
       ? [["Date Recorded", d.dateOpened || "\u2014"], ["Observation", d.comment || "\u2014"], ["Action Required", "No action required"]]
       : [
           ["Date Opened", d.dateOpened || "\u2014"],
@@ -732,9 +730,19 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
           ["Verification Method", d.verificationMethod || "\u2014"],
           ["Verification Person", d.verificationPerson || "\u2014"],
         ];
+  // Height of a record's heading and details (its photos may run on).
+  const recordNeed = (d: any, asNote: boolean) => 12 + detailHeight(recordInfo(d, asNote), 40, cw() - 40, 9);
+  // A record with photos starts on a new page, so its photos stay with its details.
+  const hasPhotos = (d: any) => Array.isArray(d?.photos) && d.photos.length > 0;
+  const renderRecord = async (d: any, opts: { note?: boolean; rule?: boolean; newPage?: boolean } = {}) => {
+    const asNote = !!opts.note;
+    const multi = Array.isArray(d.locations) && d.locations.length > 0;
+    const added = d.events ? new Set<number>(d.events.photosAddedThisInspection || []) : undefined;
+    const info = recordInfo(d, asNote);
     const W0 = 40;
+    if (opts.newPage && y > TOP + 1) newPage();
     const ruleH = opts.rule ? 7 : 0;
-    const need = ruleH + 12 + detailHeight(info, W0, cw() - W0, 9);
+    const need = ruleH + recordNeed(d, asNote);
     if (y + need > limit() && y > TOP + 1) newPage();
     if (opts.rule && y > TOP + 1) {
       y += 1.5;
@@ -801,14 +809,25 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
     if (y + 48 > limit()) { newPage(); return; }
     if (y > TOP + 1) { y += 1.5; doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.8); doc.line(margin, y, pw() - margin, y); y += 4; }
   };
-  const renderGroups = async (groups: CategoryGroup[]) => {
+  // One numbered category heading (4.1 Rectify …) and its records. A group whose first
+  // record has photos starts on a new page (unless it is the first thing in the section),
+  // so the heading moves with that record.
+  const renderGroup = async (key: string, defects: any[], o: { first: boolean; note?: boolean; summary?: () => void }) => {
+    const firstD = defects[0];
+    if (!o.first && firstD && hasPhotos(firstD) && y > TOP + 1) newPage();
+    else groupRule(o.first);
+    h2(key, o.summary || !firstD ? 20 : recordNeed(firstD, !!o.note) + 4);
+    if (o.summary) { o.summary(); return; }
+    for (let i = 0; i < defects.length; i++) {
+      await renderRecord(defects[i], { note: o.note, rule: i > 0, newPage: i > 0 && hasPhotos(defects[i]) });
+    }
+    y += 2;
+  };
+  const renderGroups = async (prefix: string, groups: CategoryGroup[]) => {
     for (let gi = 0; gi < groups.length; gi++) {
       const g = groups[gi];
-      groupRule(gi === 0);
-      h3(g.label, 40);
-      if (g.kind === "summary") { summaryLine(g); continue; }
-      for (let i = 0; i < g.defects.length; i++) await renderRecord(g.defects[i], { rule: i > 0 });
-      y += 2;
+      if (g.kind === "summary") await renderGroup(`${prefix}.group.${gi}`, [], { first: gi === 0, summary: () => summaryLine(g) });
+      else await renderGroup(`${prefix}.group.${gi}`, g.defects, { first: gi === 0 });
     }
   };
 
@@ -896,23 +915,19 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
   newPage();
   h1("4");
   if (v2.newThisInspection.length === 0 && v2.notes.length === 0) para("No new records this inspection.");
-  await renderGroups(v2.newThisInspection);
-  if (v2.notes.length > 0) {
-    groupRule(v2.newThisInspection.length === 0);
-    h3("Notes", 40);
-    for (let i = 0; i < v2.notes.length; i++) await renderRecord(v2.notes[i], { note: true, rule: i > 0 });
-  }
+  await renderGroups("4", v2.newThisInspection);
+  if (v2.notes.length > 0) await renderGroup("4.notes", v2.notes, { first: v2.newThisInspection.length === 0, note: true });
 
   // ===================== 5. CLOSED THIS INSPECTION =====================
   newPage();
   h1("5");
   const closedBrackets: any[] = v2.closedBrackets || [];
   if (v2.closedThisInspection.length === 0 && closedBrackets.length === 0) para("No records were closed this inspection.");
-  await renderGroups(v2.closedThisInspection);
+  await renderGroups("5", v2.closedThisInspection);
   if (closedBrackets.length > 0) {
     // Bracket Action List rows (GRC) closed this inspection, same widths as 2.2.
     if (v2.closedThisInspection.length > 0) groupRule(false);
-    h3("Bracket Action List", 24);
+    h2("5.brackets", 24);
     const wt = "SLT \u2013 Slot Lengthening";
     const rows = closedBrackets.map((r) => [bracketActionUid(data.project, r), r.workType === "SLT" ? wt : (r.workType || ""), r.condition || "\u2014", r.consultantInspection ? "Y" : "N", r.status || "Closed", bracketClosedDate(r) || "\u2014"]);
     autoTable(doc, {
@@ -933,9 +948,10 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
   h1("6");
   para("All open items from previous inspections.");
   if (v2.runningOpen.length === 0) para("No open items from previous inspections.");
-  for (const g of v2.runningOpen) {
+  for (let gi = 0; gi < v2.runningOpen.length; gi++) {
+    const g = v2.runningOpen[gi];
+    h2(`6.group.${gi}`, 24);
     if (g.kind === "summary") { summaryLine(g); continue; }
-    h3(g.label, 24);
     registerTable(g.defects);
   }
 

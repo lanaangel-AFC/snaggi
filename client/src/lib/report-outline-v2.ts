@@ -86,9 +86,18 @@ export function buildOutlineV2(tree: ReportTree, elevations: Array<{ id: number;
   let n = 3;
   section(n++, "3", "Project Instructions", []);
   if (tree.v2?.checklist) section(n++, "checklist", "Inspection Checklist", []);
-  section(n++, "4", "New This Inspection", []);
-  section(n++, "5", "Closed This Inspection", []);
-  section(n++, "6", "Running List of Open Items", []);
+  // Category sub-headings in 4, 5 and 6 are numbered level 2 headings (4.1 Rectify …),
+  // listed in the contents like 2.1 and 2.2.
+  const v2: any = (tree as any).v2 || {};
+  const groupSubs = (prefix: string, groups: any[] | undefined): Sub[] =>
+    (groups || []).map((g: any, i: number): Sub => [`${prefix}.group.${i}`, String(g?.label || "Uncategorised")]);
+  const s4 = groupSubs("4", v2.newThisInspection);
+  if ((v2.notes || []).length > 0) s4.push(["4.notes", "Notes"]);
+  const s5 = groupSubs("5", v2.closedThisInspection);
+  if ((v2.closedBrackets || []).length > 0) s5.push(["5.brackets", "Bracket Action List"]);
+  section(n++, "4", "New This Inspection", s4);
+  section(n++, "5", "Closed This Inspection", s5);
+  section(n++, "6", "Running List of Open Items", groupSubs("6", v2.runningOpen));
   section(n, "7", "Elevations", elevations.map((e): Sub => [`7.elevation.${e.id}`, e.name]));
 
   appendicesV2(tree).forEach((a, i) => {
