@@ -67,6 +67,7 @@ type ResolvedRecord = {
   inspectionNumber: string | null;
   inReport: boolean;
   resolvedVia: string | null;
+  comment?: string;
   lastPhoto: { filename: string; caption: string | null; slot: string } | null;
 };
 
@@ -182,6 +183,10 @@ export default function AnnotationCanvas() {
       return res.json();
     },
     enabled: !!elevationId && (!!reportIdParam || reportsLoaded),
+    // Always re-read on opening the drawing: records edited elsewhere (wording, status)
+    // must show on the pins, not a cached copy from the last visit.
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   // Full project register, used only to populate the "link an existing record" dropdown.
@@ -415,7 +420,7 @@ export default function AnnotationCanvas() {
     }
     setFormUid(marker.defectUid);
     setFormStatus(effectiveStatus(marker));
-    setFormNote(marker.note || "");
+    setFormNote((marker.resolved ? marker.resolved.comment : undefined) ?? marker.note ?? "");
     setMarkerDialog({ open: true, x: marker.xPercent, y: marker.yPercent, editing: marker });
   };
 
@@ -920,9 +925,11 @@ export default function AnnotationCanvas() {
                   </p>
                 )}
 
-                {expandedMarker.note && (
-                  <p className="text-xs mt-1 line-clamp-2">{expandedMarker.note}</p>
-                )}
+                {/* Linked pins show the record's current observation; free-text pins their own note. */}
+                {(() => {
+                  const wording = expandedMarker.resolved ? (expandedMarker.resolved.comment ?? expandedMarker.note) : expandedMarker.note;
+                  return wording ? <p className="text-xs mt-1 line-clamp-2" data-testid="pin-popup-wording">{wording}</p> : null;
+                })()}
 
                 <div className="flex gap-2 mt-2">
                   {expandedMarker.resolved && (
