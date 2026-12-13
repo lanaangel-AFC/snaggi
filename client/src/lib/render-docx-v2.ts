@@ -82,9 +82,9 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
   const run = (text: string, o: any = {}) => new TextRun({ text: safeText(text), font: FONT, ...o });
   const para = (text: string, o: any = {}) => new Paragraph({ children: [run(text)], ...o });
   const h1 = (key: string) => new Paragraph({ text: outlineHeading(outline, key).text, heading: HeadingLevel.HEADING_1 });
-  const h2 = (key: string) => {
+  const h2 = (key: string, o: { pageBreak?: boolean } = {}) => {
     const h = outlineHeading(outline, key);
-    return new Paragraph({ text: `${h.no}\t${h.title}`, heading: HeadingLevel.HEADING_2 });
+    return new Paragraph({ text: `${h.no}\t${h.title}`, heading: HeadingLevel.HEADING_2, ...(o.pageBreak ? { pageBreakBefore: true } : {}) });
   };
   // Numbered level 3 heading (2.3.1 …): Heading 3 style, number and title set out on the
   // same 1.27 cm hanging indent as level 2.
@@ -321,7 +321,7 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
       }
     }
     c.push(h2("2.action"));
-    c.push(para("Based on our observations, we recommend the following actions."));
+    c.push(para("Based on our observations, we recommend the following actions.", { keepNext: true }));
     const brackets: any[] = tree.projectStatus.bracketActions || [];
     if (brackets.length > 0) {
       // Bracket Action List (GRC), at the header/footer width.
@@ -364,7 +364,7 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
     for (let i = 0; i < tree.projectStatus.narratives.length; i++) {
       const n: any = tree.projectStatus.narratives[i];
       c.push(h3n(`2.narrative.${i}`));
-      if (n.status) c.push(para(`Status: ${safeText(n.status)}`));
+      if (n.status) c.push(para(`Status: ${safeText(n.status)}`, { keepNext: true })); // stays with the heading and the text
       if (n.body) String(n.body).split(/\n\s*\n/).forEach((p) => c.push(para(p.trim())));
       // Figures: two per row, fitted inside 320 x 240 at their true proportions, caption below.
       const figs = narrativeFigures(n);
@@ -547,14 +547,16 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
 
   // One record, flowing on from the previous one. A bold rule at the header/footer width
   // separates records; the heading and details are kept together, photos may run on.
-  const recordBlock = async (d: any, o: { note?: boolean; rule?: boolean } = {}) => {
+  // A record with photos starts on a new page, so its photos stay with its details.
+  const hasPhotos = (d: any) => Array.isArray(d?.photos) && d.photos.length > 0;
+  const recordBlock = async (d: any, o: { note?: boolean; rule?: boolean; newPage?: boolean } = {}) => {
     const out: any[] = [];
     const asNote = !!o.note;
     const multi = Array.isArray(d.locations) && d.locations.length > 0;
     const isObs = d.recordType === "observation";
     const added = d.events ? new Set<number>(d.events.photosAddedThisInspection || []) : undefined;
-    if (o.rule) out.push(new Paragraph({ spacing: { before: 120, after: 120 }, border: { top: { style: BorderStyle.SINGLE, size: 12, color: AUTO, space: 1 } }, children: [] }));
-    out.push(new Paragraph({ keepNext: true, spacing: { after: 40 }, children: [
+    if (o.rule && !o.newPage) out.push(new Paragraph({ spacing: { before: 120, after: 120 }, border: { top: { style: BorderStyle.SINGLE, size: 12, color: AUTO, space: 1 } }, children: [] }));
+    out.push(new Paragraph({ keepNext: true, ...(o.newPage ? { pageBreakBefore: true } : {}), spacing: { after: 40 }, children: [
       run(asNote ? " NOTE " : isObs ? " OBSERVATION " : " DEFECT ", { bold: true, size: 16, color: "FFFFFF", shading: { type: ShadingType.SOLID, color: asNote ? "94A3B8" : isObs ? "3B82F6" : "D97706" } }),
       new TextRun({ text: "  " }),
       // Bookmark parts built by hand: the library's Bookmark gives every bookmark id 1.
@@ -597,14 +599,24 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
     return out;
   };
   const ruleLine = () => new Paragraph({ spacing: { before: 120, after: 0 }, border: { top: { style: BorderStyle.SINGLE, size: 12, color: AUTO, space: 1 } }, children: [] });
-  const groupBlocks = async (groups: CategoryGroup[]) => {
+  // One numbered category heading (4.1 Rectify …) and its records. A group whose first
+  // record has photos starts on a new page (unless it opens the section), taking its
+  // heading with it.
+  const groupBlock = async (key: string, defects: any[], o: { first: boolean; note?: boolean; summary?: any }) => {
+    const out: any[] = [];
+    const breakFirst = !o.first && !!defects[0] && hasPhotos(defects[0]);
+    if (!o.first && !breakFirst) out.push(ruleLine()); // every change of record is marked, including a new category
+    out.push(h2(key, { pageBreak: breakFirst }));
+    if (o.summary) { out.push(o.summary); return out; }
+    for (let i = 0; i < defects.length; i++) out.push(...(await recordBlock(defects[i], { note: o.note, rule: i > 0, newPage: i > 0 && hasPhotos(defects[i]) })));
+    return out;
+  };
+  const groupBlocks = async (prefix: string, groups: CategoryGroup[]) => {
     const out: any[] = [];
     for (let gi = 0; gi < groups.length; gi++) {
       const g = groups[gi];
-      if (gi > 0) out.push(ruleLine()); // every change of record is marked, including a new category
-      out.push(h3(g.label));
-      if (g.kind === "summary") { out.push(summaryLine(g)); continue; }
-      for (let i = 0; i < g.defects.length; i++) out.push(...(await recordBlock(g.defects[i], { rule: i > 0 })));
+      if (g.kind === "summary") out.push(...(await groupBlock(`${prefix}.group.${gi}`, [], { first: gi === 0, summary: summaryLine(g) })));
+      else out.push(...(await groupBlock(`${prefix}.group.${gi}`, g.defects, { first: gi === 0 })));
     }
     return out;
   };
@@ -613,12 +625,8 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
   {
     const c: any[] = [h1("4")];
     if (v2.newThisInspection.length === 0 && v2.notes.length === 0) c.push(para("No new records this inspection."));
-    c.push(...(await groupBlocks(v2.newThisInspection)));
-    if (v2.notes.length > 0) {
-      if (v2.newThisInspection.length > 0) c.push(ruleLine());
-      c.push(h3("Notes"));
-      for (let i = 0; i < v2.notes.length; i++) c.push(...(await recordBlock(v2.notes[i], { note: true, rule: i > 0 })));
-    }
+    c.push(...(await groupBlocks("4", v2.newThisInspection)));
+    if (v2.notes.length > 0) c.push(...(await groupBlock("4.notes", v2.notes, { first: v2.newThisInspection.length === 0, note: true })));
     sections.push({ properties: portrait, ...portraitHF, children: c });
   }
 
@@ -627,11 +635,11 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
     const c: any[] = [h1("5")];
     const closedBrackets: any[] = v2.closedBrackets || [];
     if (v2.closedThisInspection.length === 0 && closedBrackets.length === 0) c.push(para("No records were closed this inspection."));
-    c.push(...(await groupBlocks(v2.closedThisInspection)));
+    c.push(...(await groupBlocks("5", v2.closedThisInspection)));
     if (closedBrackets.length > 0) {
       // Bracket Action List rows (GRC) closed this inspection, same widths as 2.2.
       if (v2.closedThisInspection.length > 0) c.push(ruleLine());
-      c.push(h3("Bracket Action List"));
+      c.push(h2("5.brackets"));
       const wt = "SLT \u2013 Slot Lengthening";
       const hex = (rgb: [number, number, number]) => rgb.map((n) => n.toString(16).padStart(2, "0")).join("").toUpperCase();
       const W = [1134, 1701, 2982, 1361, 1134, 2154];
@@ -652,9 +660,10 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
   {
     const c: any[] = [h1("6"), para("All open items from previous inspections.")];
     if (v2.runningOpen.length === 0) c.push(para("No open items from previous inspections."));
-    for (const g of v2.runningOpen) {
+    for (let gi = 0; gi < v2.runningOpen.length; gi++) {
+      const g = v2.runningOpen[gi];
+      c.push(h2(`6.group.${gi}`));
       if (g.kind === "summary") { c.push(summaryLine(g)); continue; }
-      c.push(h3(g.label));
       c.push(registerTable(g.defects));
     }
     sections.push({ properties: portrait, ...portraitHF, children: c });
