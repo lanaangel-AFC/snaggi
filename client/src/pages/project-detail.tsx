@@ -40,7 +40,7 @@ export default function ProjectDetail() {
   const [newReportForm, setNewReportForm] = useState({
     inspectionNumber: "",
     inspectionDate: new Date().toISOString().split("T")[0],
-    revision: "01",
+    revision: "00",
     locationsCovered: "",
     attendees: "[]",
     inspector: "",
@@ -137,7 +137,7 @@ export default function ProjectDetail() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${id}/reports`] });
       setNewReportOpen(false);
-      setNewReportForm({ inspectionNumber: "", inspectionDate: new Date().toISOString().split("T")[0], revision: "01", locationsCovered: "", attendees: "[]", inspector: "" });
+      setNewReportForm({ inspectionNumber: "", inspectionDate: new Date().toISOString().split("T")[0], revision: "00", locationsCovered: "", attendees: "[]", inspector: "" });
       toast({ title: "Report created" });
       navigate(`/projects/${id}/reports/${data.id}`);
     },
@@ -486,7 +486,7 @@ export default function ProjectDetail() {
                 </div>
                 <div>
                   <Label>Revision</Label>
-                  <Input value={newReportForm.revision} onChange={(e) => setNewReportForm({ ...newReportForm, revision: e.target.value })} placeholder="01" />
+                  <Input value={newReportForm.revision} onChange={(e) => setNewReportForm({ ...newReportForm, revision: e.target.value })} placeholder="00" />
                 </div>
               </div>
               <div>
