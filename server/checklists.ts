@@ -3,7 +3,7 @@ import type { Express } from "express";
 import { storage, sqlite } from "./storage";
 import { parseUidFormat } from "@shared/uid-format";
 import {
-  getChecklistTemplate, CHECKLIST_TEMPLATES, entryKey, normaliseLocationId, itemNoText,
+  getChecklistTemplate, CHECKLIST_TEMPLATES, entryKey, normaliseLocationId, itemNoText, itemCode, itemFullTitle,
   type InspectionChecklist, type ChecklistEntry,
 } from "@shared/checklists";
 
@@ -164,11 +164,11 @@ export function registerChecklistRoutes(app: Express, removeFiles: (names: strin
       const fmt = parseUidFormat(project?.uidFormat);
       const locationCode = loc || tpl.visitLocation;
       const parts: Record<string, string> = {};
-      let uid = `${locationCode}-${itemNoText(item.no)}`;
+      let uid = `${locationCode}-${itemCode(item)}`;
       if (fmt) {
         // Fill the format's first part with the location and the second with the item
         // number, whatever the parts are called in project setup.
-        fmt.parts.forEach((p, i) => { parts[p.key] = i === 0 ? locationCode : i === 1 ? itemNoText(item.no) : ""; });
+        fmt.parts.forEach((p, i) => { parts[p.key] = i === 0 ? locationCode : i === 1 ? itemCode(item) : ""; });
       }
       const existingInReport = await storage.getDefectsByReport(cl.reportId);
       if (existingInReport.some((d) => d.uid === uid)) return res.status(400).json({ message: `Record ${uid} already exists in this inspection` });
@@ -179,7 +179,7 @@ export function registerChecklistRoutes(app: Express, removeFiles: (names: strin
       const defect = await storage.createDefect({
         projectId: cl.projectId, reportId: cl.reportId, uid,
         dateOpened: (report as any)?.inspectionDate || today,
-        comment: `${item.title}: ${why}`,
+        comment: `${itemFullTitle(item)}: ${why}`,
         actionRequired: action,
         assignedTo: clean(req.body?.assignedTo || "Contractor", 200),
         dueDate: clean(req.body?.dueDate || "", 20),

@@ -25,6 +25,10 @@ export interface ChecklistMeasure {
 
 export interface ChecklistItem {
   no: number;
+  // Parts of one numbered item (5a Folds, 5b Corners, 5c Routing): each part is answered,
+  // photographed and raised separately; group is the item's title shown above its parts.
+  part?: string;
+  group?: string;
   key: string;
   title: string;
   scope: ChecklistScope;
@@ -76,56 +80,81 @@ export const FACADE_RECLAD_VMU_PMU: ChecklistTemplate = {
       specRef: "5.2.1, 3.2, 4.7, App D",
     },
     {
-      no: 5, key: "folds", title: "Folds, corners and stiffeners", scope: "location",
-      criteria: "Clean sharp folds; no cracking, whitening or coating crazing at bends. Angle stiffeners at all bends and corners set in structural sealant. EX30 stiffeners at max 300 mm (corner zone) or 450 mm (general), ends mechanically fixed, structural silicone continuous with no voids (VHB only secondary).",
-      specRef: "3.2, 5.7.2, App D (Folding, Stiffeners); Duratec ITP item 8",
-      measure: { fields: [{ key: "corner", label: "Max stiffener spacing, corner zone", unit: "mm" }, { key: "general", label: "Max stiffener spacing, general", unit: "mm" }], tolerance: "≤ 300 mm corner zone, ≤ 450 mm general" },
+      no: 5, part: "a", group: "Folds, corners and routing", key: "folds", title: "Folds", scope: "location",
+      criteria: "Clean sharp folds; no cracking, whitening or coating crazing at bends.",
+      specRef: "3.2, App D (Folding)",
     },
     {
-      no: 6, key: "hooks", title: "Hook extrusions and weep holes", scope: "location",
-      criteria: "EX28 hooks pre-fixed at drawn centres with 316 stainless fasteners, not overdriven, isolation where drawn. Weep holes where drawn, min 10 mm, clear of swarf, concealed from view.",
+      no: 5, part: "b", group: "Folds, corners and routing", key: "corners", title: "Corners", scope: "location",
+      criteria: "Corners neatly formed, closed and square, as drawn; no cracking, whitening or coating crazing at corners.",
+      specRef: "3.2, App D (Folding)",
+    },
+    {
+      no: 5, part: "c", group: "Folds, corners and routing", key: "routing", title: "Routing", scope: "location",
+      criteria: "Routed fold lines straight and on the drawn line, consistent depth, no cut-through or read-through on the face; swarf removed.",
+      specRef: "3.2, App D (Folding)",
+    },
+    {
+      no: 6, key: "weeps", title: "Weep holes", scope: "location",
+      criteria: "Weep holes where drawn, min 10 mm, clear of swarf, concealed from view.",
       specRef: "3.4, 5.5, 5.6, 5.10.3",
       measure: { fields: [{ key: "weep", label: "Smallest weep", unit: "mm" }], tolerance: "≥ 10 mm" },
     },
     {
-      no: 7, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
+      no: 7, key: "hooks", title: "Hook extrusions", scope: "location",
+      criteria: "EX28 hooks pre-fixed at drawn centres with 316 stainless fasteners, not overdriven, isolation where drawn.",
+      specRef: "3.4, 5.5, 5.6, 5.10.3",
+    },
+    {
+      no: 8, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
       criteria: "ACP, non-compliant insulation, wall wrap and plastic/timber packers removed. Retained framing sound, no significant corrosion; members under 1.15 mm BMT replaced. Curtain wall, gaskets, glazing, fire stops and smoke seals undamaged or reinstated.",
       specRef: "1.2.1, 3.6, 4.2, App F items 2c–2h",
     },
     {
-      no: 8, key: "subframe", title: "Subframe and hook rails", scope: "location",
+      no: 9, part: "a", group: "Subframe, hook rails and stiffeners", key: "subframe", title: "Subframe", scope: "location",
       criteria: "Alloy and sections as drawn; 12G 316 stainless screws at 300 mm centres; plumb and level within ±3 mm per 3 m.",
       specRef: "5.5, 5.6; External Cladding WMS 9.2",
       measure: { fields: [{ key: "deviation", label: "Max deviation per 3 m", unit: "mm" }], tolerance: "≤ 3 mm per 3 m" },
     },
     {
-      no: 9, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
+      no: 9, part: "b", group: "Subframe, hook rails and stiffeners", key: "hookrails", title: "Hook rails", scope: "location",
+      criteria: "Hook rails as drawn; 12G 316 stainless screws at 300 mm centres; plumb and level within ±3 mm per 3 m.",
+      specRef: "5.5, 5.6; External Cladding WMS 9.2",
+    },
+    {
+      no: 9, part: "c", group: "Subframe, hook rails and stiffeners", key: "stiffeners", title: "Stiffeners", scope: "location",
+      criteria: "Angle stiffeners at all bends and corners set in structural sealant. EX30 stiffeners at max 300 mm (corner zone) or 450 mm (general), ends mechanically fixed, structural silicone continuous with no voids (VHB only secondary).",
+      specRef: "3.2, 5.7.2, App D (Stiffeners); Duratec ITP item 8",
+      measure: { fields: [{ key: "corner", label: "Max stiffener spacing, corner zone", unit: "mm" }, { key: "general", label: "Max stiffener spacing, general", unit: "mm" }], tolerance: "≤ 300 mm corner zone, ≤ 450 mm general" },
+    },
+    {
+      no: 10, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
       criteria: "Isolation tape or approved separation wherever aluminium, galvanised and stainless steel touch. Compliant non-conductive packers only; extra subframe instead of tall packer stacks.",
       specRef: "5.10.3, 5.10.8, App F items 7e, 9d",
     },
     {
-      no: 10, key: "closein", title: "Framing checked before close-in", scope: "location",
+      no: 11, key: "closein", title: "Framing checked before close-in", scope: "location",
       criteria: "Framing, fixings and isolation inspected and photographed before panels close them in.",
       specRef: "Duratec ITP item 13",
     },
     {
-      no: 11, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
+      no: 12, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
       criteria: "Full hook engagement along the panel length before release; secured with 14G 316 stainless screws with Loctite where drawn; not overdriven.",
       specRef: "5.6.2; Duratec ITP item 12",
     },
     {
-      no: 12, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
+      no: 13, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
       criteria: "Joints 15 mm ±3 mm, even and flush; lines match adjacent panels and existing façade.",
       specRef: "App F items 7b, 7f, 8a",
       measure: { fields: [{ key: "min", label: "Narrowest joint", unit: "mm" }, { key: "max", label: "Widest joint", unit: "mm" }], tolerance: "12 to 18 mm" },
     },
     {
-      no: 13, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
+      no: 14, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
       criteria: "Inside corner angle fitted, joints even, flashing and seal continuous. Secondary flashings and seal laps at new/existing junctions; drainage continuous to outside. Prosil 41LM, correct backer rod not pierced, clean dry surfaces, primer if required, tooled flat or concave; open drained joints left open; weeps clear.",
       specRef: "3.4, 5.7.3, 5.10.2, App F items 7g, 7i, 8c",
     },
     {
-      no: 14, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
+      no: 15, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
       criteria: "View from oblique angles, close up and from ground in different light; record any oil canning or distortion. Consistent colour and gloss; no install damage. Benchmark photos from fixed, recorded positions.",
       specRef: "5.2.1; Duratec ITP item 18",
     },
@@ -196,6 +225,17 @@ export function itemNoText(no: number): string {
   return String(no).padStart(2, "0");
 }
 
+// "5a" on screen and in the report; "05a" in a raised record's ID.
+export function itemLabel(item: Pick<ChecklistItem, "no" | "part">): string {
+  return `${item.no}${item.part || ""}`;
+}
+export function itemCode(item: Pick<ChecklistItem, "no" | "part">): string {
+  return `${itemNoText(item.no)}${item.part || ""}`;
+}
+export function itemFullTitle(item: Pick<ChecklistItem, "group" | "title">): string {
+  return item.group ? `${item.group} \u2013 ${item.title}` : item.title;
+}
+
 // Measurement check against the item's tolerance: true = within, false = outside,
 // null = not enough values entered (or no measurement on this item).
 export function measurementWithin(item: ChecklistItem, m: Record<string, string> | undefined): boolean | null {
@@ -205,12 +245,12 @@ export function measurementWithin(item: ChecklistItem, m: Record<string, string>
     return isFinite(v) ? v : null;
   };
   switch (item.key) {
-    case "folds": {
+    case "stiffeners": {
       const c = n("corner"), g = n("general");
       if (c == null && g == null) return null;
       return (c == null || c <= 300) && (g == null || g <= 450);
     }
-    case "hooks": { const w = n("weep"); return w == null ? null : w >= 10; }
+    case "weeps": { const w = n("weep"); return w == null ? null : w >= 10; }
     case "subframe": { const d = n("deviation"); return d == null ? null : Math.abs(d) <= 3; }
     case "joints": {
       const a = n("min"), b = n("max");
@@ -272,7 +312,7 @@ export function checklistReportSections(cl: InspectionChecklist | null | undefin
     const bits = [measurementSummary(it, e.measurements), String(e.comment || "").trim()].filter(Boolean);
     const key = entryKey(it, loc);
     const photos = (cl.photos || []).filter((p) => p.entryKey === key);
-    return { no: String(it.no), title: it.title, result, comment: bits.join(". "), defectId: e.defectId ?? null, photos };
+    return { no: itemLabel(it), title: itemFullTitle(it), result, comment: bits.join(". "), defectId: e.defectId ?? null, photos };
   };
   const out: ChecklistReportSection[] = [];
   const visitRows = tpl.items.filter((i) => i.scope === "visit" && show(i)).map((i) => rowFor(i, "")).filter(Boolean) as ChecklistReportRow[];
