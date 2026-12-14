@@ -76,56 +76,61 @@ export const FACADE_RECLAD_VMU_PMU: ChecklistTemplate = {
       specRef: "5.2.1, 3.2, 4.7, App D",
     },
     {
-      no: 5, key: "folds", title: "Folds, corners and stiffeners", scope: "location",
-      criteria: "Clean sharp folds; no cracking, whitening or coating crazing at bends. Angle stiffeners at all bends and corners set in structural sealant. EX30 stiffeners at max 300 mm (corner zone) or 450 mm (general), ends mechanically fixed, structural silicone continuous with no voids (VHB only secondary).",
-      specRef: "3.2, 5.7.2, App D (Folding, Stiffeners); Duratec ITP item 8",
+      no: 5, key: "stiffeners", title: "Stiffeners", scope: "location",
+      criteria: "Angle stiffeners at all bends and corners. EX30 stiffeners at max 300 mm (corner zone) or 450 mm (general). Sealant: structural silicone continuous with no voids, correct joint depth, adhered to clean (coated where specified) surfaces; VHB only secondary. Mechanical fixings: stiffener ends mechanically fixed as required, correct fasteners, not overdriven, no read-through on the face.",
+      specRef: "5.7.2, App D (Stiffeners); Duratec ITP item 8",
       measure: { fields: [{ key: "corner", label: "Max stiffener spacing, corner zone", unit: "mm" }, { key: "general", label: "Max stiffener spacing, general", unit: "mm" }], tolerance: "≤ 300 mm corner zone, ≤ 450 mm general" },
     },
     {
-      no: 6, key: "hooks", title: "Hook extrusions and weep holes", scope: "location",
+      no: 6, key: "folds", title: "Folds and corners", scope: "location",
+      criteria: "Routing: routed fold lines straight and on the drawn line, consistent depth, no cut-through or read-through on the face, swarf removed. Folds clean and sharp; no cracking, whitening or coating crazing at bends. Corners neatly formed, closed and square, with corner details as drawn.",
+      specRef: "3.2, App D (Folding)",
+    },
+    {
+      no: 7, key: "hooks", title: "Hook extrusions and weep holes", scope: "location",
       criteria: "EX28 hooks pre-fixed at drawn centres with 316 stainless fasteners, not overdriven, isolation where drawn. Weep holes where drawn, min 10 mm, clear of swarf, concealed from view.",
       specRef: "3.4, 5.5, 5.6, 5.10.3",
       measure: { fields: [{ key: "weep", label: "Smallest weep", unit: "mm" }], tolerance: "≥ 10 mm" },
     },
     {
-      no: 7, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
+      no: 8, key: "stripout", title: "Old cladding removed, existing framing sound", scope: "location",
       criteria: "ACP, non-compliant insulation, wall wrap and plastic/timber packers removed. Retained framing sound, no significant corrosion; members under 1.15 mm BMT replaced. Curtain wall, gaskets, glazing, fire stops and smoke seals undamaged or reinstated.",
       specRef: "1.2.1, 3.6, 4.2, App F items 2c–2h",
     },
     {
-      no: 8, key: "subframe", title: "Subframe and hook rails", scope: "location",
+      no: 9, key: "subframe", title: "Subframe and hook rails", scope: "location",
       criteria: "Alloy and sections as drawn; 12G 316 stainless screws at 300 mm centres; plumb and level within ±3 mm per 3 m.",
       specRef: "5.5, 5.6; External Cladding WMS 9.2",
       measure: { fields: [{ key: "deviation", label: "Max deviation per 3 m", unit: "mm" }], tolerance: "≤ 3 mm per 3 m" },
     },
     {
-      no: 9, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
+      no: 10, key: "isolation", title: "Dissimilar metal isolation and packers", scope: "location",
       criteria: "Isolation tape or approved separation wherever aluminium, galvanised and stainless steel touch. Compliant non-conductive packers only; extra subframe instead of tall packer stacks.",
       specRef: "5.10.3, 5.10.8, App F items 7e, 9d",
     },
     {
-      no: 10, key: "closein", title: "Framing checked before close-in", scope: "location",
+      no: 11, key: "closein", title: "Framing checked before close-in", scope: "location",
       criteria: "Framing, fixings and isolation inspected and photographed before panels close them in.",
       specRef: "Duratec ITP item 13",
     },
     {
-      no: 11, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
+      no: 12, key: "engagement", title: "Hook engagement and fixing", scope: "location", installOnly: true,
       criteria: "Full hook engagement along the panel length before release; secured with 14G 316 stainless screws with Loctite where drawn; not overdriven.",
       specRef: "5.6.2; Duratec ITP item 12",
     },
     {
-      no: 12, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
+      no: 13, key: "joints", title: "Joints and alignment", scope: "location", installOnly: true,
       criteria: "Joints 15 mm ±3 mm, even and flush; lines match adjacent panels and existing façade.",
       specRef: "App F items 7b, 7f, 8a",
       measure: { fields: [{ key: "min", label: "Narrowest joint", unit: "mm" }, { key: "max", label: "Widest joint", unit: "mm" }], tolerance: "12 to 18 mm" },
     },
     {
-      no: 13, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
+      no: 14, key: "sealing", title: "Inside corner, junctions and sealing", scope: "location", installOnly: true,
       criteria: "Inside corner angle fitted, joints even, flashing and seal continuous. Secondary flashings and seal laps at new/existing junctions; drainage continuous to outside. Prosil 41LM, correct backer rod not pierced, clean dry surfaces, primer if required, tooled flat or concave; open drained joints left open; weeps clear.",
       specRef: "3.4, 5.7.3, 5.10.2, App F items 7g, 7i, 8c",
     },
     {
-      no: 14, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
+      no: 15, key: "benchmark", title: "Oil canning, colour and benchmark photos", scope: "location", installOnly: true,
       criteria: "View from oblique angles, close up and from ground in different light; record any oil canning or distortion. Consistent colour and gloss; no install damage. Benchmark photos from fixed, recorded positions.",
       specRef: "5.2.1; Duratec ITP item 18",
     },
@@ -175,7 +180,7 @@ export interface InspectionChecklist {
   updatedAt: string;
 }
 
-// "storage@" for a visit item, "folds@ID05" for a location item.
+// "storage@" for a visit item, "stiffeners@ID05" for a location item.
 export function entryKey(item: Pick<ChecklistItem, "key" | "scope">, location: string): string {
   return item.scope === "visit" ? `${item.key}@` : `${item.key}@${location}`;
 }
@@ -205,7 +210,7 @@ export function measurementWithin(item: ChecklistItem, m: Record<string, string>
     return isFinite(v) ? v : null;
   };
   switch (item.key) {
-    case "folds": {
+    case "stiffeners": {
       const c = n("corner"), g = n("general");
       if (c == null && g == null) return null;
       return (c == null || c <= 300) && (g == null || g <= 450);

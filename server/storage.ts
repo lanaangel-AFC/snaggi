@@ -405,6 +405,37 @@ sqlite.exec(`CREATE TABLE IF NOT EXISTS checklist_photos (
   caption TEXT DEFAULT '',
   created_at TEXT NOT NULL
 )`);
+// VMU/PMU checklist: item 5 "Folds, corners and stiffeners" split into 5 Stiffeners and
+// 6 Folds and corners. Earlier answers to the combined item (key "folds") were about the
+// stiffeners (sealant, fixings, spacing), so they move to "stiffeners" with their photos,
+// once. A "Not witnessed" answer applied to both, so it is kept on "folds" as well.
+try {
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`);
+  const k = "checklist_split_stiffeners";
+  if (!sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(k)) {
+    const rows = sqlite.prepare(`SELECT id, entries FROM inspection_checklists WHERE template_key = 'facade-reclad-vmu-pmu'`).all() as any[];
+    const updEntries = sqlite.prepare(`UPDATE inspection_checklists SET entries = ? WHERE id = ?`);
+    const movePhotos = sqlite.prepare(`UPDATE checklist_photos SET entry_key = ? WHERE checklist_id = ? AND entry_key = ?`);
+    for (const r of rows) {
+      let entries: Record<string, any> = {};
+      try { entries = JSON.parse(r.entries || "{}"); } catch { continue; }
+      let changed = false;
+      for (const key of Object.keys(entries)) {
+        if (!key.startsWith("folds@")) continue;
+        const loc = key.slice("folds@".length);
+        const e = entries[key];
+        if (entries[`stiffeners@${loc}`]) continue;
+        entries[`stiffeners@${loc}`] = e;
+        if (e?.witnessed === "not_witnessed") entries[key] = { ...e, measurements: {}, defectId: null };
+        else delete entries[key];
+        movePhotos.run(`stiffeners@${loc}`, r.id, key);
+        changed = true;
+      }
+      if (changed) updEntries.run(JSON.stringify(entries), r.id);
+    }
+    sqlite.prepare(`INSERT INTO meta (key, value) VALUES (?, '1')`).run(k);
+  }
+} catch (err) { console.warn("checklist stiffener split skipped:", err); }
 // Link each review to one inspection. Existing reviews go to the inspection that was
 // current when they were entered (the latest one started before them), once.
 safeAddColumn("bracket_reviews", "report_id", "INTEGER");
