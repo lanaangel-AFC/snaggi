@@ -85,7 +85,11 @@ export function buildOutlineV2(tree: ReportTree, elevations: Array<{ id: number;
   // Project Instructions; the later sections are numbered on from it.
   let n = 3;
   section(n++, "3", "Project Instructions", []);
-  if (tree.v2?.checklist) section(n++, "checklist", "Inspection Checklist", []);
+  // Its parts are level 2 headings: 4.1 Site Wide, then one per location (4.2 ID100
+  // Checklist …).
+  const clSecs: any[] = (tree as any).v2?.checklist?.sections || [];
+  if (tree.v2?.checklist) section(n++, "checklist", "Inspection Checklist",
+    clSecs.map((sec: any, i: number): Sub => [`checklist.section.${i}`, sec?.location ? `${sec.location} Checklist` : "Site Wide"]));
   // Category sub-headings in 4, 5 and 6 are numbered level 2 headings (4.1 Rectify …),
   // listed in the contents like 2.1 and 2.2.
   const v2: any = (tree as any).v2 || {};
