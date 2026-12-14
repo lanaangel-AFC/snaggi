@@ -842,17 +842,21 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
     if (cl.sections.length === 0) para("No checklist items were recorded.");
     // Photos for one checklist row: three across, each fitted in its box at its true
     // proportions, with "Photo n" and the caption underneath.
-    const checklistPhotos = async (photos: any[]) => {
-      const gap = 4; const w = (cw() - gap * 2) / 3; const boxH = w * 0.75; const capLH = 3.2;
-      y += 1;
+    // The photos sit in the same shaded band as the row they belong to (fill), inset by
+    // the table's cell padding so they line up with the row text.
+    const checklistPhotos = async (photos: any[], fill: number) => {
+      const pad = 1.5; const gap = 4; const w = (cw() - pad * 2 - gap * 2) / 3; const boxH = w * 0.75; const capLH = 3.2;
       for (let i = 0; i < photos.length; i += 3) {
         const row = photos.slice(i, i + 3);
         doc.setFont(FONT, "normal"); doc.setFontSize(7);
         const caps = row.map((p: any, j: number) => doc.splitTextToSize(`Photo ${i + j + 1}${p.caption ? ` \u2014 ${p.caption}` : ""}`, w) as string[]);
         const capH = Math.max(...caps.map((c) => c.length)) * capLH;
-        if (y + boxH + capH + 4 > limit()) newPage();
+        const bandH = (i === 0 ? 1 : 0) + boxH + capH + 4;
+        if (y + bandH > limit()) newPage();
+        if (fill < 255) { doc.setFillColor(fill, fill, fill); doc.rect(margin, y, cw(), bandH, "F"); }
+        if (i === 0) y += 1;
         for (let j = 0; j < row.length; j++) {
-          const x = margin + j * (w + gap);
+          const x = margin + pad + j * (w + gap);
           const blob = await loadImageBlob(row[j].filename);
           let im: { dataUrl: string; width: number; height: number } | null = null;
           if (blob) { try { im = await compressImageWithSize(blob, 900, 0.75); } catch { im = null; } }
@@ -870,11 +874,19 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
         y += boxH + capH + 4;
       }
     };
-    for (const sec of cl.sections) {
-      h3(sec.location ? `Location ${sec.location}` : "Site-wide", 30);
+    for (let si = 0; si < cl.sections.length; si++) {
+      const sec = cl.sections[si];
+      // 4.1 Site Wide follows the introduction; each location (4.2 ID100 Checklist …)
+      // starts on a new page.
+      if (sec.location) newPage();
+      h2(`checklist.section.${si}`, 30);
       // Rows are drawn in runs; a run ends at a row with photos, which follow it directly.
+      // Rows are shaded alternately through the whole section (grey, white, grey …), and
+      // a row's photos share its shade.
       let first = true;
       let run: any[] = [];
+      let stripe = 0;
+      const shadeOf = (n: number) => (n % 2 === 0 ? 245 : 255);
       const flush = (keepWithPhotos = false) => {
         if (!run.length) return;
         // A row followed by photos is drawn on its own, after making sure it and the
@@ -882,16 +894,19 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
         if (keepWithPhotos && run.length > 1) { const last = run.pop(); flush(); run = [last]; }
         if (keepWithPhotos) { const w = (cw() - 8) / 3; ensure(14 + w * 0.75 + 8); }
         const rows = run; run = [];
+        const base = stripe; stripe += rows.length;
         // 10 + 62 + 30 + 82.6 = 184.6 mm
         autoTable(doc, {
-          startY: y, head: [["No.", "Item", "Result", "Comment"]], showHead: first ? "firstPage" : "never",
+          startY: y, head: [["No.", "Item", "Result", "Comment"]], showHead: first ? "firstPage" : "never", rowPageBreak: "avoid",
           body: rows.map((r) => [r.no, r.title, r.result, checklistCommentText(r)]),
           margin: { left: margin, right: margin, top: TOP }, styles: tableStyles, headStyles: tableHead,
           columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 62 }, 2: { cellWidth: 30, fontStyle: "bold" }, 3: { cellWidth: 82.6 } },
           ...tableHook,
           didParseCell: (h: any) => {
-            if (h.section !== "body" || h.column.index !== 2) return;
-            h.cell.styles.textColor = CHECKLIST_RESULT_COLOURS[rows[h.row.index]?.result] || 0;
+            if (h.section !== "body") return;
+            const f = shadeOf(base + h.row.index);
+            h.cell.styles.fillColor = [f, f, f];
+            if (h.column.index === 2) h.cell.styles.textColor = CHECKLIST_RESULT_COLOURS[rows[h.row.index]?.result] || 0;
           },
           didDrawCell: (h: any) => {
             if (h.section !== "body" || h.column.index !== 3) return;
@@ -900,11 +915,13 @@ export async function renderPdfV2(tree: ReportTree): Promise<Blob> {
           },
         });
         first = false;
-        y = (doc as any).lastAutoTable.finalY + 1;
+        // The next table (or the row's photos) follows straight on, so the shading runs
+        // unbroken down the section.
+        y = (doc as any).lastAutoTable.finalY;
       };
       for (const r of sec.rows) {
         run.push(r);
-        if (r.photos?.length) { flush(true); await checklistPhotos(r.photos); }
+        if (r.photos?.length) { flush(true); await checklistPhotos(r.photos, shadeOf(stripe - 1)); }
       }
       flush();
       y += PARA_GAP;

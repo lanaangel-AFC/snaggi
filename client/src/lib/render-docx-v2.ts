@@ -458,9 +458,11 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
       ];
     };
     // Photos for one checklist row: three across at their true proportions, with
-    // "Photo n" and the caption underneath.
-    const third = Math.floor(CONTENT_W / 3);
-    const checklistPhotos = async (photos: any[]) => {
+    // "Photo n" and the caption underneath. Each group of three is one table row that
+    // spans the four columns, shaded like the row it belongs to.
+    const inner = CONTENT_W - 2 * 60;
+    const third = Math.floor(inner / 3);
+    const photoRows = async (photos: any[], shade: string | null) => {
       const out: any[] = [];
       for (let k = 0; k < photos.length; k += 3) {
         const cells: any[] = [];
@@ -472,35 +474,50 @@ export async function renderDocxV2(tree: ReportTree): Promise<Blob> {
             let im: { dataUrl: string; width: number; height: number } | null = null;
             if (blob) { try { im = await compressImageWithSize(blob, 900, 0.75); } catch { im = null; } }
             if (im && im.width > 0) {
-              let w = 215; let h = Math.round(w * im.height / im.width);
-              if (h > 161) { w = Math.round(215 * 161 / h); h = 161; }
+              let w = 210; let h = Math.round(w * im.height / im.width);
+              if (h > 158) { w = Math.round(210 * 158 / h); h = 158; }
               kids.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 0 }, children: [new ImageRun({ data: dataUrlToBuffer(im.dataUrl), transformation: { width: w, height: h }, type: "jpg" })] }));
             } else kids.push(para("[Photo unavailable]"));
             kids.push(new Paragraph({ spacing: { before: 40, after: 100 }, children: [run(`Photo ${k + j + 1}`, { bold: true, size: 14, color: "5A5A5A" }), run(p.caption ? ` \u2014 ${safeText(p.caption)}` : "", { size: 14, color: "5A5A5A" })] }));
           } else kids.push(new Paragraph({ children: [] }));
-          cells.push(new TableCell({ width: { size: third, type: WidthType.DXA }, borders: noBorders, children: kids }));
+          cells.push(new TableCell({ width: { size: third, type: WidthType.DXA }, borders: noBorders, ...(shade ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: shade } } : {}), children: kids }));
         }
-        out.push(new Table({ width: { size: third * 3, type: WidthType.DXA }, columnWidths: [third, third, third], layout: TableLayoutType.FIXED, rows: [new TableRow({ cantSplit: true, children: cells })] }));
+        const grid = new Table({ width: { size: third * 3, type: WidthType.DXA }, columnWidths: [third, third, third], layout: TableLayoutType.FIXED, borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder }, rows: [new TableRow({ cantSplit: true, children: cells })] });
+        out.push(new TableRow({ cantSplit: true, children: [new TableCell({
+          columnSpan: 4, width: { size: CONTENT_W, type: WidthType.DXA },
+          margins: { left: 60, right: 60 },
+          borders: noBorders,
+          ...(shade ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: shade } } : {}),
+          children: [grid, new Paragraph({ spacing: { before: 0, after: 0 }, children: [] })],
+        })] }));
       }
       return out;
     };
-    for (const sec of cl.sections) {
-      c.push(h3(sec.location ? `Location ${sec.location}` : "Site-wide"));
-      // Rows are set out in runs; a run ends at a row with photos, which follow it directly.
-      let first = true;
-      let runRows: any[] = [];
-      const flush = (keepWithPhotos = false) => {
-        if (!runRows.length) return;
-        // A row followed by photos is set on its own and kept with them.
-        if (keepWithPhotos && runRows.length > 1) { const last = runRows.pop(); flush(); runRows = [last]; }
-        c.push(gridTable(["No.", "Item", "Result", "Comment"], W, runRows.map(rowCells), { head: first, keepNext: keepWithPhotos }));
-        first = false; runRows = [];
-      };
-      for (const r of sec.rows) {
-        runRows.push(r);
-        if (r.photos?.length) { flush(true); c.push(...(await checklistPhotos(r.photos))); }
+    for (let si = 0; si < cl.sections.length; si++) {
+      const sec = cl.sections[si];
+      // 4.1 Site Wide follows the introduction; each location (4.2 ID100 Checklist …)
+      // starts on a new page.
+      c.push(h2(`checklist.section.${si}`, { pageBreak: !!sec.location }));
+      // One table per section. Rows are shaded alternately (grey, white, grey …) and a
+      // row's photos sit inside its shading, directly below it.
+      const rows: any[] = [new TableRow({ tableHeader: true, children: ["No.", "Item", "Result", "Comment"].map((label, i) => new TableCell({
+        width: { size: W[i], type: WidthType.DXA },
+        borders: { ...noBorders, bottom: { style: BorderStyle.SINGLE, size: 4, color: DARK_TEXT } },
+        children: [new Paragraph({ spacing: { before: 30, after: 30 }, children: [run(label, { size: 15, bold: true, color: CAPTION_BLUE })] })],
+      })) })];
+      for (let ri = 0; ri < sec.rows.length; ri++) {
+        const r = sec.rows[ri];
+        const shade = ri % 2 === 0 ? "F5F5F5" : null;
+        const hasPh = !!r.photos?.length;
+        rows.push(new TableRow({ cantSplit: true, children: rowCells(r).map((cell, i) => new TableCell({
+          width: { size: W[i], type: WidthType.DXA },
+          borders: noBorders,
+          ...(shade ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: shade } } : {}),
+          children: [new Paragraph({ keepNext: hasPh, spacing: { before: 25, after: 25 }, children: Array.isArray(cell) ? cell : [run(cell, { size: 15 })] })],
+        })) }));
+        if (hasPh) rows.push(...(await photoRows(r.photos, shade)));
       }
-      flush();
+      c.push(new Table({ width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: W, layout: TableLayoutType.FIXED, rows }));
       c.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     }
     sections.push({ properties: portrait, ...portraitHF, children: c });
