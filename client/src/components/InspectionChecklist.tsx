@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { DictationButton } from "@/components/DictationButton";
 import { ChevronDown, ChevronRight, Info, Plus, ClipboardCheck, X, ExternalLink, Loader2, Camera } from "lucide-react";
 import {
-  CHECKLIST_TEMPLATES, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemNoText, needsPhoto,
+  CHECKLIST_TEMPLATES, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemCode, itemLabel, needsPhoto,
   type InspectionChecklist as Checklist, type ChecklistItem, type ChecklistEntry, type ChecklistTemplate, type ChecklistPhoto,
 } from "@shared/checklists";
 
@@ -76,7 +76,7 @@ export function InspectionChecklistPanel({ projectId, reportId, defects }: Props
               data-testid="checkbox-install-observed"
             />
             Installation observed on this visit
-            <span className="text-xs text-muted-foreground">(shows items {tpl.items.filter((i) => i.installOnly).map((i) => i.no).join(", ")})</span>
+            <span className="text-xs text-muted-foreground">(shows items {Array.from(new Set(tpl.items.filter((i) => i.installOnly).map((i) => i.no))).join(", ")})</span>
           </label>
 
           <div>
@@ -122,7 +122,7 @@ function Locations({ tpl, checklist, items, defects, projectId, reportId, onPatc
         </Button>
       </div>
       {checklist.locations.length === 0 && (
-        <div className="text-xs text-muted-foreground">Add each VMU/PMU location being checked. Items {items.map((i) => i.no).join(", ")} are recorded for each.</div>
+        <div className="text-xs text-muted-foreground">Add each VMU/PMU location being checked. Items {Array.from(new Set(items.map((i) => i.no))).join(", ")} are recorded for each.</div>
       )}
       <div className="space-y-2">
         {checklist.locations.map((loc) => {
@@ -143,9 +143,20 @@ function Locations({ tpl, checklist, items, defects, projectId, reportId, onPatc
               </div>
               {isOpen && (
                 <div className="px-3 pb-3 space-y-2">
-                  {items.map((it) => (
-                    <ItemRow key={it.key} tpl={tpl} item={it} location={loc} checklist={checklist} defects={defects}
-                      projectId={projectId} reportId={reportId} onPatch={onPatch} />
+                  {items.map((it, idx) => (
+                    <div key={it.key}>
+                      {/* An item in parts (5a, 5b, 5c) gets its number and title once, above its parts. */}
+                      {it.group && items[idx - 1]?.group !== it.group && (
+                        <div className="flex items-start gap-2 px-3 pt-2 pb-1" data-testid={`checklist-group-${it.no}`}>
+                          <span className="text-xs font-mono text-muted-foreground w-5 pt-0.5">{it.no}</span>
+                          <span className="text-sm font-semibold">{it.group}</span>
+                        </div>
+                      )}
+                      <div className={it.group ? "ml-5" : ""}>
+                        <ItemRow tpl={tpl} item={it} location={loc} checklist={checklist} defects={defects}
+                          projectId={projectId} reportId={reportId} onPatch={onPatch} />
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -190,7 +201,7 @@ function ItemRow({ tpl, item, location, checklist, defects, projectId, reportId,
   const save = (e: Partial<ChecklistEntry>) => onPatch({ entries: { [key]: { ...entry, ...e } } });
   const within = measurementWithin(item, meas);
   const record = useMemo(() => (entry.defectId ? defects.find((d) => d.id === entry.defectId) : null), [entry.defectId, defects]);
-  const uid = `${location || tpl.visitLocation}-${itemNoText(item.no)}`;
+  const uid = `${location || tpl.visitLocation}-${itemCode(item)}`;
 
   const raise = useMutation({
     mutationFn: async () => (await apiRequest("POST", `/api/checklists/${checklist.id}/raise-record`, {
@@ -213,7 +224,7 @@ function ItemRow({ tpl, item, location, checklist, defects, projectId, reportId,
   return (
     <div className={`rounded-md border p-3 ${ns ? "border-red-300 bg-red-50/40" : ""}`} data-testid={`checklist-item-${key}`}>
       <div className="flex items-start gap-2">
-        <span className="text-xs font-mono text-muted-foreground w-5 pt-0.5">{item.no}</span>
+        <span className="text-xs font-mono text-muted-foreground w-6 pt-0.5">{itemLabel(item)}</span>
         <div className="flex-1">
           <div className="flex items-center gap-1">
             <span className="text-sm font-medium">{item.title}</span>

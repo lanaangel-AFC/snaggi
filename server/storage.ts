@@ -405,6 +405,58 @@ sqlite.exec(`CREATE TABLE IF NOT EXISTS checklist_photos (
   caption TEXT DEFAULT '',
   created_at TEXT NOT NULL
 )`);
+// VMU/PMU checklist re-structure (once): 5 "Folds, corners and stiffeners" became
+// 5a Folds, 5b Corners, 5c Routing, with stiffeners moving to 9c; 6 "Hook extrusions and
+// weep holes" became 6 Weep holes and 7 Hook extrusions; 8 "Subframe and hook rails"
+// became 9a Subframe, 9b Hook rails, 9c Stiffeners. Earlier answers move as follows:
+//  - old item 5 (key folds) answers were about the stiffeners: they move to 9c with their
+//    measurements and photos. A Not witnessed answer is also copied to 5a and 5b.
+//  - old item 6 (key hooks) stays on 7 Hook extrusions; its result is copied to 6 Weep
+//    holes, with the weep measurement moving there.
+//  - old item 8 (key subframe) stays on 9a Subframe; its result is copied to 9b Hook rails.
+// Copies take the result only (and the reason, for Not witnessed); comments and photos
+// stay with the original answer.
+try {
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`);
+  const k = "checklist_vmu_parts_v1";
+  if (!sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(k)) {
+    const rows = sqlite.prepare(`SELECT id, entries FROM inspection_checklists WHERE template_key = 'facade-reclad-vmu-pmu'`).all() as any[];
+    const updEntries = sqlite.prepare(`UPDATE inspection_checklists SET entries = ? WHERE id = ?`);
+    const movePhotos = sqlite.prepare(`UPDATE checklist_photos SET entry_key = ? WHERE checklist_id = ? AND entry_key = ?`);
+    const resultCopy = (e: any, measurements: Record<string, string> = {}) => ({
+      witnessed: e.witnessed || "", outcome: e.outcome || "",
+      comment: e.witnessed === "not_witnessed" ? (e.comment || "") : "",
+      measurements, defectId: null,
+    });
+    for (const r of rows) {
+      let entries: Record<string, any> = {};
+      try { entries = JSON.parse(r.entries || "{}"); } catch { continue; }
+      const out: Record<string, any> = { ...entries };
+      for (const [key, e] of Object.entries(entries)) {
+        const [item, loc] = key.split("@");
+        if (!loc) continue;
+        if (item === "folds") {
+          delete out[key];
+          out[`stiffeners@${loc}`] = e;
+          movePhotos.run(`stiffeners@${loc}`, r.id, key);
+          if ((e as any).witnessed === "not_witnessed") {
+            out[`folds@${loc}`] = resultCopy(e);
+            out[`corners@${loc}`] = resultCopy(e);
+          }
+        } else if (item === "hooks") {
+          const m = { ...((e as any).measurements || {}) };
+          const weep = m.weep; delete m.weep;
+          out[key] = { ...(e as any), measurements: m };
+          if (!out[`weeps@${loc}`]) out[`weeps@${loc}`] = resultCopy(e, weep ? { weep } : {});
+        } else if (item === "subframe") {
+          if (!out[`hookrails@${loc}`]) out[`hookrails@${loc}`] = resultCopy(e);
+        }
+      }
+      updEntries.run(JSON.stringify(out), r.id);
+    }
+    sqlite.prepare(`INSERT INTO meta (key, value) VALUES (?, '1')`).run(k);
+  }
+} catch (err) { console.warn("checklist VMU parts move skipped:", err); }
 // Link each review to one inspection. Existing reviews go to the inspection that was
 // current when they were entered (the latest one started before them), once.
 safeAddColumn("bracket_reviews", "report_id", "INTEGER");
