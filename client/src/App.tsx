@@ -1,5 +1,7 @@
 import { Switch, Route, Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
+import { AuthGate } from "@/components/AuthGate";
+import UsersPage from "@/pages/users";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -34,6 +36,7 @@ function AppRouter() {
       <Route path="/admin/migration-preview/:projectId" component={MigrationPreview} />
       <Route path="/admin/migration-preview" component={MigrationPreview} />
       <Route path="/share/:token" component={SharedReport} />
+      <Route path="/users" component={UsersPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -46,9 +49,12 @@ function App() {
         <Toaster />
         <Router hook={useHashLocation}>
           <div className="min-h-screen flex flex-col">
-            <main className="flex-1">
-              <AppRouter />
-            </main>
+            {/* Client share links open without signing in. */}
+            <AuthGate bypass={typeof window !== "undefined" && window.location.hash.startsWith("#/share/")}>
+              <main className="flex-1">
+                <AppRouter />
+              </main>
+            </AuthGate>
             <footer className="py-3 px-4 text-center border-t">
               <PerplexityAttribution />
             </footer>
