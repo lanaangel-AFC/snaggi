@@ -44,12 +44,20 @@ export interface ChecklistTemplate {
   // UID format a project gets if it has none when the checklist is started.
   uidFormat: { pattern: string; parts: Array<{ key: string; label: string; options: string[] }> };
   visitLocation: string; // location code used for the once-per-visit items' records
+  // Only offered on projects ticked as a reclad project (Edit Project).
+  recladOnly?: boolean;
   items: ChecklistItem[];
+}
+
+// Templates a project may start: reclad-only templates need the project's reclad tick.
+export function templatesForProject(project: { recladProject?: boolean | number | null } | null | undefined): ChecklistTemplate[] {
+  return CHECKLIST_TEMPLATES.filter((t) => !t.recladOnly || !!project?.recladProject);
 }
 
 export const FACADE_RECLAD_VMU_PMU: ChecklistTemplate = {
   key: "facade-reclad-vmu-pmu",
   name: "Façade reclad – VMU/PMU preparation",
+  recladOnly: true,
   uidFormat: {
     pattern: "{location}-{item}",
     parts: [

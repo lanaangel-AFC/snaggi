@@ -89,6 +89,9 @@ export function registerChecklistRoutes(app: Express, removeFiles: (names: strin
     const existing = getChecklistForReport(reportId);
     if (existing) return res.json(existing);
     const project: any = await storage.getProject(report.projectId);
+    if (tpl.recladOnly && !project?.recladProject) {
+      return res.status(400).json({ message: "This checklist is only available on reclad projects. Tick 'Reclad project' in Edit Project first." });
+    }
     if (project && !parseUidFormat(project.uidFormat)) {
       const def = await storage.getDefectsByProject(project.id);
       if (def.length === 0) {

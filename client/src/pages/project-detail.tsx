@@ -35,6 +35,7 @@ export default function ProjectDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
   const [editHideLegacyAliases, setEditHideLegacyAliases] = useState(false);
+  const [editRecladProject, setEditRecladProject] = useState(false);
   const [customElevation, setCustomElevation] = useState("");
   const [newReportOpen, setNewReportOpen] = useState(false);
   const [newReportForm, setNewReportForm] = useState({
@@ -101,6 +102,7 @@ export default function ProjectDetail() {
       appendices: (project as any).appendices ?? JSON.stringify(parseAppendices(null)),
     });
     setEditHideLegacyAliases(Boolean((project as any).hideLegacyAliases));
+    setEditRecladProject(Boolean((project as any).recladProject));
     setCustomElevation("");
     setEditOpen(true);
   };
@@ -119,7 +121,7 @@ export default function ProjectDetail() {
 
   const updateProjectMutation = useMutation({
     mutationFn: async (data: Record<string, string | boolean>) => {
-      const res = await apiRequest("PATCH", `/api/projects/${id}`, { ...data, hideLegacyAliases: editHideLegacyAliases });
+      const res = await apiRequest("PATCH", `/api/projects/${id}`, { ...data, hideLegacyAliases: editHideLegacyAliases, recladProject: editRecladProject });
       return res.json();
     },
     onSuccess: () => {
@@ -440,6 +442,22 @@ export default function ProjectDetail() {
                 value={editForm.backgroundDocs || "[]"}
                 onChange={(v) => setEditForm({ ...editForm, backgroundDocs: v })}
               />
+
+              {/* Reclad project — offers the Façade reclad – VMU/PMU checklist on its inspections */}
+              <div>
+                <Label className="mb-2 block">Reclad Project</Label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox
+                    checked={editRecladProject}
+                    onCheckedChange={(c) => setEditRecladProject(c === true)}
+                    data-testid="checkbox-reclad-project"
+                  />
+                  This is a reclad project
+                </label>
+                <p className="text-xs text-muted-foreground mt-1">
+                  When ticked, inspections on this project can add the Façade reclad – VMU/PMU preparation checklist.
+                </p>
+              </div>
 
               {/* SVR Stage 2 — legacy UID alias visibility */}
               <div>
