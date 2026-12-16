@@ -37,9 +37,9 @@ export function useMe() {
   });
 }
 
+// Drop any data from the previous user and re-check who is signed in.
 async function afterSignIn() {
-  queryClient.clear();
-  await queryClient.invalidateQueries({ queryKey: ME_KEY });
+  await queryClient.resetQueries();
 }
 
 function CenterCard({ title, children }: { title: string; children: ReactNode }) {
@@ -114,8 +114,7 @@ function ChangePasswordForm({ onDone, forced }: { onDone: () => void; forced?: b
 
 async function signOut() {
   await post("/api/auth/logout", {}).catch(() => {});
-  queryClient.clear();
-  await queryClient.invalidateQueries({ queryKey: ME_KEY });
+  await queryClient.resetQueries();
 }
 
 function AccountBar({ me }: { me: Me }) {

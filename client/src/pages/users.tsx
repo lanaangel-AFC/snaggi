@@ -135,7 +135,7 @@ export default function UsersPage() {
                 {u.role === "admin" && <Badge>Admin</Badge>}
                 {!u.active && <Badge variant="secondary">Deactivated</Badge>}
                 {u.mustChangePassword && <Badge variant="secondary">Temporary password</Badge>}
-                <span className="text-xs text-muted-foreground ml-auto">{u.lastLoginAt ? `Last signed in ${new Date(u.lastLoginAt).toLocaleDateString()}` : "Not signed in yet"}</span>
+                <span className="text-xs text-muted-foreground ml-auto">{u.lastLoginAt ? `Last signed in ${new Date(u.lastLoginAt).toLocaleDateString("en-AU")}` : "Not signed in yet"}</span>
               </div>
               {u.role === "admin" ? (
                 <p className="text-sm text-muted-foreground">Admins can open every project.</p>
