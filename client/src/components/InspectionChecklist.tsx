@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { DictationButton } from "@/components/DictationButton";
 import { ChevronDown, ChevronRight, Info, Plus, ClipboardCheck, X, ExternalLink, Loader2, Camera } from "lucide-react";
 import {
-  CHECKLIST_TEMPLATES, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemCode, itemLabel, needsPhoto,
+  CHECKLIST_TEMPLATES, templatesForProject, getChecklistTemplate, entryKey, emptyEntry, measurementWithin, itemCode, itemLabel, needsPhoto,
   type InspectionChecklist as Checklist, type ChecklistItem, type ChecklistEntry, type ChecklistTemplate, type ChecklistPhoto,
 } from "@shared/checklists";
 
@@ -331,7 +331,7 @@ function ItemRow({ tpl, item, location, checklist, defects, projectId, reportId,
 }
 
 // "Add Checklist" button for the inspection's action row (hidden once one is started).
-export function StartChecklistButton({ projectId, reportId }: { projectId: number; reportId: number }) {
+export function StartChecklistButton({ projectId, reportId, project }: { projectId: number; reportId: number; project: any }) {
   const { toast } = useToast();
   const qk = [`/api/reports/${reportId}/checklist`];
   const { data: checklist, isLoading } = useQuery<Checklist | null>({ queryKey: qk });
@@ -347,7 +347,7 @@ export function StartChecklistButton({ projectId, reportId }: { projectId: numbe
   if (isLoading || checklist) return null;
   return (
     <>
-      {CHECKLIST_TEMPLATES.map((t) => (
+      {templatesForProject(project).map((t) => (
         <Button key={t.key} variant="secondary" disabled={start.isPending} onClick={() => start.mutate(t.key)} data-testid={`button-start-checklist-${t.key}`} title={`Add the ${t.name} checklist to this inspection`}>
           <ClipboardCheck className="w-4 h-4 mr-2" /> Add Checklist: {t.name}
         </Button>

@@ -354,6 +354,7 @@ safeAddColumn("projects", "area_ref_template", "TEXT DEFAULT ''");
 safeAddColumn("projects", "uid_format", "TEXT DEFAULT ''");
 safeAddColumn("projects", "appendices", "TEXT");
 safeAddColumn("projects", "bracket_actions", "INTEGER DEFAULT 0");
+safeAddColumn("projects", "reclad_project", "INTEGER DEFAULT 0");
 sqlite.exec(`CREATE TABLE IF NOT EXISTS bracket_actions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id INTEGER NOT NULL,
@@ -485,6 +486,17 @@ try {
     sqlite.prepare(`INSERT INTO meta (key, value) VALUES (?, '1')`).run(k);
   }
 } catch (err) { console.warn("bracket_actions enable skipped:", err); }
+
+// Mark Facade Recladding (12-26 Franklin Street) as the reclad project (once).
+try {
+  const k = "reclad_project_franklin";
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`);
+  const done = sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(k) as any;
+  if (!done) {
+    sqlite.prepare(`UPDATE projects SET reclad_project = 1 WHERE name = 'Facade Recladding' AND address LIKE '%Franklin%'`).run();
+    sqlite.prepare(`INSERT INTO meta (key, value) VALUES (?, '1')`).run(k);
+  }
+} catch (err) { console.warn("reclad_project enable skipped:", err); }
 
 // §2.3 spec — frozen snapshot of project-setup data captured at report creation,
 // preserved across revisions. NULL for legacy reports (renderers fall back to the

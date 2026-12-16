@@ -38,6 +38,8 @@ export const projects = sqliteTable("projects", {
   appendices: text("appendices"),
   // Bracket Action List in 2.2 (switched on per project; GRC Fin Rectification only).
   bracketActions: integer("bracket_actions").default(0),
+  // Reclad project: only these projects offer the Façade reclad – VMU/PMU checklist.
+  recladProject: integer("reclad_project", { mode: "boolean" }).default(false),
   elevations: text("elevations").default("[]"), // JSON array of strings: selected elevation labels for this project
   customDrops: text("custom_drops").default("[]"), // JSON array of strings
   customLevels: text("custom_levels").default("[]"), // JSON array of strings

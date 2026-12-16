@@ -897,7 +897,7 @@ export default function ReportDetail() {
         )}
 
         {usesRecordWording(project as any) && (
-          <StartChecklistButton projectId={Number(projectId)} reportId={Number(reportId)} />
+          <StartChecklistButton projectId={Number(projectId)} reportId={Number(reportId)} project={project} />
         )}
 
         {/* §2.2 — Bulk regenerate action summaries for this report. Only useful when
