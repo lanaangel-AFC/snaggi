@@ -3,9 +3,12 @@ import cors from "cors";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { registerAccess } from "./access";
 
 const app = express();
 const httpServer = createServer(app);
+// Railway terminates HTTPS at its proxy; trust it so secure cookies and req.ip work.
+app.set("trust proxy", 1);
 
 declare module "http" {
   interface IncomingMessage {
@@ -64,6 +67,8 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Sign-in and per-project access, before every other route.
+  registerAccess(app);
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
